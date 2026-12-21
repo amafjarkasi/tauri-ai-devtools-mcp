@@ -166,8 +166,8 @@ export const DomSnapshotSchema = WindowTargetSchema.extend({
    strategy: selectorStrategyField,
    diff: z.boolean().optional().default(false)
       .describe('Return only added/removed lines compared to the previous snapshot of this window.'),
-   interactiveOnly: z.boolean().optional().default(false)
-      .describe('For accessibility snapshots, flatten non-interactive containers to save tokens.'),
+   interactiveOnly: z.boolean().optional().default(true)
+      .describe('For accessibility snapshots, flatten non-interactive containers to save tokens (default: true).'),
    maxDepth: z.number().int().positive().optional()
       .describe('Maximum tree depth to traverse.'),
 });
@@ -548,7 +548,7 @@ export interface DomSnapshotOptions {
  * Uses aria-api for comprehensive, spec-compliant accessibility computation.
  */
 export async function domSnapshot(options: DomSnapshotOptions): Promise<string> {
-   const { type, selector, strategy, diff = false, interactiveOnly = false, maxDepth, windowId, appIdentifier } = options;
+   const { type, selector, strategy, diff = false, interactiveOnly = true, maxDepth, windowId, appIdentifier } = options;
 
    // Only load aria-api for accessibility snapshots
    if (type === 'accessibility') {

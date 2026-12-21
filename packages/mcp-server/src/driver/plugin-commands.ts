@@ -3,6 +3,12 @@ import { ensureSessionAndConnect, getExistingPluginClient } from './plugin-clien
 import { executeInWebview } from './webview-executor.js';
 
 const BRIDGE_COMMAND_PREFIX = 'plugin:mcp-bridge|';
+const READ_CACHE_TTL_MS = 3000;
+const listWindowsCache = new Map<string, { value: string; expiresAt: number }>();
+
+export function invalidateReadCaches(): void {
+   listWindowsCache.clear();
+}
 
 const INVOKE_ARGS_ERROR = 'args must be a JSON object such as {"name": "World"}, or an array of byte values';
 
@@ -405,6 +411,14 @@ export const ListWindowsSchema = z.object({});
  * Lists all open webview windows in the Tauri application.
  */
 export async function listWindows(appIdentifier?: string | number): Promise<string> {
+   const cacheKey = String(appIdentifier ?? 'default');
+
+   const cached = listWindowsCache.get(cacheKey);
+
+   if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+   }
+
    try {
       const client = await ensureSessionAndConnect(appIdentifier);
 
@@ -418,11 +432,14 @@ export async function listWindows(appIdentifier?: string | number): Promise<stri
 
       const windows = response.data as unknown[];
 
-      return JSON.stringify({
+      const value = JSON.stringify({
          windows,
          defaultWindow: 'main',
          totalCount: windows.length,
       });
+
+      listWindowsCache.set(cacheKey, { value, expiresAt: Date.now() + READ_CACHE_TTL_MS });
+      return value;
    } catch(error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
 
@@ -562,6 +579,7 @@ export async function manageWindow(options: ManageWindowOptions): Promise<string
       }
 
       default: {
+         invalidateReadCaches();
          try {
             const client = await ensureSessionAndConnect(appIdentifier);
 

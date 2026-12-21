@@ -34,7 +34,7 @@ import { closeBridgeSocketsForShutdown } from './driver/plugin-client.js';
 const serverLogger = createMcpLogger('SERVER');
 
 const SHUTDOWN_TIMEOUT_MS = 1000;
-const RESOURCE_LINK_THRESHOLD_CHARS = 30000;
+const RESOURCE_LINK_THRESHOLD_CHARS = 12000;
 
 function exitAfterClosingBridgeSockets(): void {
    const exit = (): never => { return process.exit(0); };

@@ -83,6 +83,30 @@ export interface ReadLogsOptions {
    appIdentifier?: string | number;
 }
 
+function compactDuplicateLines(text: string): string {
+   const lines = text.split('\n');
+
+   if (lines.length < 2) {
+      return text;
+   }
+   const out: string[] = [];
+
+   let prev = lines[0],
+       count = 1;
+
+   for (let i = 1; i < lines.length; i++) {
+      if (lines[i] === prev) {
+         count++;
+      } else {
+         out.push(count > 1 ? `${prev} (×${count})` : prev);
+         prev = lines[i];
+         count = 1;
+      }
+   }
+   out.push(count > 1 ? `${prev} (×${count})` : prev);
+   return out.join('\n');
+}
+
 export async function readLogs(options: ReadLogsOptions): Promise<string> {
    const { source, lines = 50, level, maxChars = 20000, maxCharsPerEntry = 2000, filter, since, windowId, appIdentifier } = options;
 
@@ -292,7 +316,7 @@ export async function readLogs(options: ReadLogsOptions): Promise<string> {
          );
       }
 
-      return finalLines.join('\n');
+      return compactDuplicateLines(finalLines.join('\n'));
    } catch(error) {
       return `Error reading logs: ${error}`;
    }
