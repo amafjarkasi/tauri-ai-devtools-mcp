@@ -37,6 +37,7 @@ const MAX_IPC_EVENTS: usize = 2000;
 ///     result: Some(json!({"message": "Hello, World!"})),
 ///     error: None,
 ///     duration_ms: Some(5.2),
+///     trace_id: None,
 /// };
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -169,6 +170,7 @@ impl IPCMonitor {
     ///     result: None,
     ///     error: None,
     ///     duration_ms: None,
+    ///     trace_id: None,
     /// };
     ///
     /// monitor.add_event(event);
