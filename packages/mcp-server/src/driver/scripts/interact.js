@@ -38,21 +38,32 @@
    // tokens from a CSS-ish selector. A broken selector usually still contains
    // the element's visible text or a recognizable token, so this recovers the
    // intended target instead of failing the interaction.
-   // Returns the healed element, or null when nothing matches.
+   // Returns an array of healed candidates (so an explicit nth is respected),
+   // or an empty array when nothing matches.
    function healElement(selectorOrRef) {
+      var resolveAll = (window.__MCP__ && window.__MCP__.resolveAll)
+         ? function(sel, strat) { return window.__MCP__.resolveAll(sel, strat); }
+         : function(sel) { return Array.from(document.querySelectorAll(sel)); };
+      var isRendered = (window.__MCP__ && window.__MCP__.isRendered)
+         ? function(el) { return window.__MCP__.isRendered(el); }
+         : function(el) {
+              if (!el || el.nodeType !== 1) return false;
+              if (el.hidden) return false;
+              if (el.getClientRects().length === 0) return false;
+              try { var s = window.getComputedStyle(el); if (s.display === 'none' || s.visibility === 'hidden') return false; } catch (e) {}
+              return true;
+           };
+
       // Try the selector as visible text first.
-      var asText = window.__MCP__.resolveAll(selectorOrRef, 'text');
-      if (asText.length > 0) { lastHealMethod = 'text'; return asText[0]; }
+      var asText = resolveAll(selectorOrRef, 'text');
+      if (asText.length > 0) { lastHealMethod = 'text'; return asText; }
 
       // Then try role + accessible name, parsing "role:button:Login" or falling
       // back to a bare name (any role) when the selector looks like a name.
       var roleMatch = selectorOrRef.match(/^role:([^:]+):?(.*)$/);
       if (roleMatch) {
-         var byRole = window.__MCP__.resolveAll(
-            'role:' + roleMatch[1] + ':' + (roleMatch[2] || ''),
-            'role'
-         );
-         if (byRole.length > 0) { lastHealMethod = 'role'; return byRole[0]; }
+         var byRole = resolveAll('role:' + roleMatch[1] + ':' + (roleMatch[2] || ''), 'role');
+         if (byRole.length > 0) { lastHealMethod = 'role'; return byRole; }
       }
 
       // Extract meaningful search tokens from the selector. For a CSS-ish
@@ -71,7 +82,7 @@
       );
       var rendered = [];
       for (var i = 0; i < interactive.length; i++) {
-         if (window.__MCP__.isRendered(interactive[i])) rendered.push(interactive[i]);
+         if (isRendered(interactive[i])) rendered.push(interactive[i]);
       }
 
       for (var ti = 0; ti < tokens.length; ti++) {
@@ -88,13 +99,14 @@
             ).toLowerCase();
             if (!name) continue;
             // Exact token match wins immediately.
-            if (name === token || name.indexOf(token) !== -1) { lastHealMethod = 'token'; return el; }
+            if (name === token || name.indexOf(token) !== -1) { lastHealMethod = 'token'; return [el]; }
          }
       }
 
       // Last resort: any interactive element whose accessible name contains the
       // whole selector text (case-insensitive).
       var needle = selectorOrRef.toLowerCase();
+      var lastResort = [];
       for (var ni = 0; ni < rendered.length; ni++) {
          var nel = rendered[ni];
          var nname = (
@@ -104,9 +116,9 @@
             nel.getAttribute('data-testid') ||
             (nel.textContent || '')
          ).toLowerCase();
-         if (nname && nname.indexOf(needle) !== -1) return nel;
+         if (nname && nname.indexOf(needle) !== -1) lastResort.push(nel);
       }
-      return null;
+      return lastResort;
    }
 
    // Set when the last resolveElement call had to self-heal, so the result can
@@ -121,18 +133,25 @@
       lastHealed = false;
       lastConfidence = 'high';
       if (!selectorOrRef) return null;
-      var matches = window.__MCP__.resolveAll(selectorOrRef, strategy);
+      // Guard against the shared resolver not being loaded yet — fall back to a
+      // bare CSS query so a missing helper degrades gracefully instead of throwing.
+      var matches = (window.__MCP__ && window.__MCP__.resolveAll)
+         ? window.__MCP__.resolveAll(selectorOrRef, strategy)
+         : Array.from(document.querySelectorAll(selectorOrRef));
 
       // Self-heal when the primary selector finds nothing.
       if (matches.length === 0) {
          var healed = healElement(selectorOrRef);
-         if (healed) {
+         if (healed.length > 0) {
             lastHealed = true;
             // Confidence by healing method: text/role are strong signals, a
             // fuzzy token match is weaker. The agent can decide whether to
             // trust the match or re-verify with a snapshot/screenshot.
             lastConfidence = lastHealMethod === 'token' ? 'low' : 'medium';
-            return healed;
+            // Respect an explicit nth even when healing: pick the nth healed
+            // candidate when there are several, else the first.
+            if (typeof nth === 'number' && healed[nth]) return healed[nth];
+            return healed[0];
          }
          throw new Error('Element not found: ' + selectorOrRef);
       }
@@ -188,7 +207,9 @@
 
    function matchHint() {
       var hint = '';
-      if (selector) {
+      // Guard against the shared resolver not being loaded — the match count is
+      // informational, so a missing helper should not break the result string.
+      if (selector && window.__MCP__ && window.__MCP__.countAll) {
          var count = window.__MCP__.countAll(selector, strategy);
          if (count > 1) hint += ' (+' + (count - 1) + ' more match' + (count - 1 === 1 ? '' : 'es') + ')';
       }
@@ -251,6 +272,10 @@
       return el;
    }
 
+   // Bound on simultaneous highlight overlays, so a rapid batch of interactions
+   // doesn't stack dozens of flashes in the DOM.
+   var MAX_HIGHLIGHTS = 5;
+
    // Briefly flash an outline on the element that was acted on, so a human
    // watching (or the agent, via a follow-up screenshot) can confirm the right
    // target was hit. Uses a temporary overlay positioned over the element so
@@ -259,8 +284,14 @@
       if (!el || !el.getBoundingClientRect) return;
       var rect = el.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return;
+      // Drop the oldest overlay when at the cap, so rapid batches stay bounded.
+      var existing = document.querySelectorAll('[data-mcp-highlight]');
+      if (existing.length >= MAX_HIGHLIGHTS && existing[0].parentNode) {
+         existing[0].parentNode.removeChild(existing[0]);
+      }
       var overlay = document.createElement('div');
       overlay.setAttribute('aria-hidden', 'true');
+      overlay.setAttribute('data-mcp-highlight', 'true');
       overlay.style.cssText =
          'position:fixed;z-index:2147483646;pointer-events:none;' +
          'left:' + rect.left + 'px;top:' + rect.top + 'px;' +
@@ -346,8 +377,13 @@
    // Helper for React/Vue/Svelte-compatible native value assignment. Uses the
    // native prototype setter (bypasses React's value tracker), resets the
    // tracker so React detects the change, and dispatches a proper InputEvent.
+   // Picks the right prototype per element type so <select> gets its own value
+   // setter and a semantically correct inputType.
    function setNativeValue(el, val) {
-      var proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+      var proto;
+      if (el.tagName === 'TEXTAREA') proto = window.HTMLTextAreaElement.prototype;
+      else if (el.tagName === 'SELECT') proto = window.HTMLSelectElement.prototype;
+      else proto = window.HTMLInputElement.prototype;
       var desc = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
       if (desc && desc.set) {
          desc.set.call(el, val);
@@ -355,7 +391,11 @@
          el.value = val;
       }
       if (el._valueTracker) el._valueTracker.setValue('');
-      var inputType = val === '' ? 'deleteContentBackward' : 'insertText';
+      // Selects fire a "change"-style insertion; text inputs use insertText /
+      // deleteContentBackward depending on whether the value is being cleared.
+      var inputType = el.tagName === 'SELECT'
+         ? 'insertReplacementText'
+         : (val === '' ? 'deleteContentBackward' : 'insertText');
       el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: inputType, data: val }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
    }
