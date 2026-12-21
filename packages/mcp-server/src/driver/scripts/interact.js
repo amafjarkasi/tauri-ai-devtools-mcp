@@ -316,7 +316,7 @@
    // For scroll action, we don't necessarily need a selector or coordinates
    if (action === 'scroll') {
       if (selector) {
-         element = resolveElement(selector);
+         element = prepareElement(resolveElement(selector));
       }
    } else {
       // For other actions, we need either selector or coordinates
@@ -443,10 +443,10 @@
       if (!matchOpt) {
          throw new Error('Option "' + value + '" not found. Available: ' + Array.from(element.options).map(function(o) { return o.value + ' (' + o.text + ')'; }).join(', '));
       }
-      element.value = matchOpt.value;
-      element.dispatchEvent(new Event('input', { bubbles: true }));
-      element.dispatchEvent(new Event('change', { bubbles: true }));
-      return 'Selected option "' + matchOpt.text + '" (value="' + matchOpt.value + '")' + matchHint();
+      // Use the shared helper so React/Vue/Svelte controlled selects update
+      // reliably (value-tracker reset + InputEvent), not just a raw assignment.
+      setNativeValue(element, matchOpt.value);
+      return 'Selected option "' + matchOpt.text + '" (value="' + matchOpt.value + '")' + matchHint() + actionabilityNote(element);
    }
 
    if (action === 'check' || action === 'uncheck') {
@@ -455,7 +455,7 @@
       if (Boolean(element.checked) !== wantChecked) {
          element.click();
       }
-      return (wantChecked ? 'Checked ' : 'Unchecked ') + (selector || 'element') + matchHint();
+      return (wantChecked ? 'Checked ' : 'Unchecked ') + (selector || 'element') + matchHint() + actionabilityNote(element);
    }
 
    if (action === 'drag_and_drop') {
