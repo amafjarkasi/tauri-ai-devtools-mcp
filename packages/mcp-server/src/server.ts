@@ -26,7 +26,7 @@ import {
    createResourceLink,
 } from './resources-registry.js';
 import { globalTaskManager } from './tasks-manager.js';
-import { maybeEncodeJsonAsToon } from './toon.js';
+import { maybeEncodeJsonAsToon, compactJsonText } from './toon.js';
 import { createMcpLogger } from './logger.js';
 import { closeBridgeSocketsForShutdown } from './driver/plugin-client.js';
 
@@ -53,6 +53,7 @@ export interface McpServerInfo {
    noJsEval?: boolean;
    legacyTools?: boolean;
    outputFormat?: 'json' | 'toon';
+   compact?: boolean;
 }
 
 export interface CliToolDefinition {
@@ -74,12 +75,15 @@ export function getCliToolDefinitions(): CliToolDefinition[] {
 function toolResultToContent(
    toolName: string,
    result: ToolResult,
-   outputFormat: 'json' | 'toon' = 'json'
+   outputFormat: 'json' | 'toon' = 'json',
+   compact = false
 ): Array<{ type: string; text?: string; data?: string; mimeType?: string; uri?: string; name?: string; description?: string }> {
    const wrapLargeText = (rawText: string): Array<{
       type: string; text?: string; uri?: string; name?: string; mimeType?: string; description?: string;
    }> => {
-      const text = outputFormat === 'toon' ? maybeEncodeJsonAsToon(rawText) : rawText;
+      const compacted = compact ? compactJsonText(rawText) : rawText;
+
+      const text = outputFormat === 'toon' ? maybeEncodeJsonAsToon(compacted) : compacted;
 
       if (text.length > RESOURCE_LINK_THRESHOLD_CHARS) {
          const link = createResourceLink(`${toolName}-output`, text);
@@ -220,7 +224,7 @@ export function createMcpServer(info: McpServerInfo): Server {
                readOnly: info.readOnly,
             });
 
-            return { content: toolResultToContent(consolidated.name, output, info.outputFormat) };
+            return { content: toolResultToContent(consolidated.name, output, info.outputFormat, info.compact) };
          }
 
          const tool = TOOL_MAP.get(request.params.name);
@@ -250,7 +254,7 @@ export function createMcpServer(info: McpServerInfo): Server {
          }
 
          const response: Record<string, unknown> = {
-            content: toolResultToContent(tool.name, output, info.outputFormat),
+            content: toolResultToContent(tool.name, output, info.outputFormat, info.compact),
          };
 
          if (tool.outputSchema) {

@@ -29,6 +29,8 @@ async function main(): Promise<void> {
 
    const outputFormat: 'json' | 'toon' = rawFormat.toLowerCase() === 'toon' ? 'toon' : 'json';
 
+   const compact = process.argv.includes('--compact') || process.env.TAURI_MCP_COMPACT === '1';
+
    await startStdioServer({
       name: 'mcp-server-tauri',
       version: VERSION,
@@ -37,6 +39,7 @@ async function main(): Promise<void> {
       noJsEval,
       legacyTools,
       outputFormat,
+      compact,
    });
 }
 

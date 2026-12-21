@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { zodToJsonSchema } from 'zod-to-json-schema';
 import { TOOL_MAP, type ToolResult, type ToolAnnotations } from './tools-registry.js';
+import { projectJsonFields } from './toon.js';
 
 export interface ConsolidatedToolDef {
    name: string;
@@ -28,11 +30,12 @@ function makeTool(
 export const CONSOLIDATED_TOOLS: ConsolidatedToolDef[] = [
    makeTool(
       'tauri_session',
-      'Connect/manage sessions, tasks, devices, setup, and tool search. ops: connect, tasks, search, devices, setup.',
+      'Connect/manage sessions, tasks, devices, setup, tool search, and schemas. ops: connect, tasks, search, schema, devices, setup.',
       {
          connect: { tool: 'driver_session' },
          tasks: { tool: 'manage_tasks' },
          search: { tool: 'search_tools' },
+         schema: { tool: '__get_tool_schema__' },
          devices: { tool: 'list_devices' },
          setup: { tool: 'get_setup_instructions' },
       },
@@ -202,6 +205,22 @@ export async function dispatchConsolidatedTool(
       throw new Error(`Unknown op "${op}" for ${def.name}. Available: ${Object.keys(def.routes).join(', ')}`);
    }
 
+   // Progressive schema retrieval (mcp-compressor pattern)
+   if (route.tool === '__get_tool_schema__') {
+      const targetName = String((parsed.params || {}).name || '');
+
+      const found = TOOL_MAP.get(targetName);
+
+      if (!found) {
+         return JSON.stringify({ error: `Tool not found: ${targetName}`, available: Array.from(TOOL_MAP.keys()) });
+      }
+      return JSON.stringify({
+         name: found.name,
+         description: found.description,
+         inputSchema: zodToJsonSchema(found.schema),
+      });
+   }
+
    const target = TOOL_MAP.get(route.tool);
 
    if (!target) {
@@ -214,7 +233,20 @@ export async function dispatchConsolidatedTool(
       throw new Error(`Operation "${def.name}(${op})" -> "${target.name}" is blocked in --read-only mode`);
    }
 
-   const mergedArgs = { ...(parsed.params || {}), ...(route.inject || {}) };
+   const rawParams = { ...(parsed.params || {}) };
 
-   return await target.handler(mergedArgs);
+   const fields = Array.isArray(rawParams.fields) ? rawParams.fields.map(String) : null;
+
+   if (fields && route.tool !== 'webview_interact') {
+      delete rawParams.fields;
+   }
+
+   const mergedArgs = { ...rawParams, ...(route.inject || {}) };
+
+   const result = await target.handler(mergedArgs);
+
+   if (fields && typeof result === 'string' && route.tool !== 'webview_interact') {
+      return projectJsonFields(result, fields);
+   }
+   return result;
 }

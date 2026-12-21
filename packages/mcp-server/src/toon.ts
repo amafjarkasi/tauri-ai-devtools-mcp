@@ -101,3 +101,81 @@ export function maybeEncodeJsonAsToon(text: string): string {
    }
    return text;
 }
+
+/**
+ * Recursively strips null, undefined, and empty string/array/object fields for tight token compression.
+ */
+export function stripEmpty(value: unknown): unknown {
+   if (Array.isArray(value)) {
+      return value.map(stripEmpty).filter((v) => { return v !== undefined; });
+   }
+   if (value !== null && typeof value === 'object') {
+      const out: Record<string, unknown> = {};
+
+      for (const [ k, v ] of Object.entries(value)) {
+         if (v === null || v === undefined || v === '') {
+            continue;
+         }
+         const cleaned = stripEmpty(v);
+
+         if (Array.isArray(cleaned) && cleaned.length === 0) {
+            continue;
+         }
+         if (cleaned !== null && typeof cleaned === 'object' && !Array.isArray(cleaned) && Object.keys(cleaned).length === 0) {
+            continue;
+         }
+         out[k] = cleaned;
+      }
+      return out;
+   }
+   return value;
+}
+
+/**
+ * Compacts JSON text by stripping null/empty fields and whitespace.
+ */
+export function compactJsonText(text: string): string {
+   const trimmed = text.trim();
+
+   if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
+      return text;
+   }
+   try {
+      return JSON.stringify(stripEmpty(JSON.parse(trimmed)));
+   } catch{
+      return text;
+   }
+}
+
+/**
+ * Projects a JSON object or array of objects down to only the requested keys.
+ */
+export function projectJsonFields(text: string, fields: string[]): string {
+   if (!fields || fields.length === 0) {
+      return text;
+   }
+   try {
+      const parsed: unknown = JSON.parse(text);
+
+      const pick = (obj: unknown): unknown => {
+         if (Array.isArray(obj)) {
+            return obj.map(pick);
+         }
+         if (obj && typeof obj === 'object') {
+            const out: Record<string, unknown> = {};
+
+            for (const f of fields) {
+               if (Object.prototype.hasOwnProperty.call(obj, f)) {
+                  out[f] = (obj as Record<string, unknown>)[f];
+               }
+            }
+            return out;
+         }
+         return obj;
+      };
+
+      return JSON.stringify(pick(parsed));
+   } catch{
+      return text;
+   }
+}

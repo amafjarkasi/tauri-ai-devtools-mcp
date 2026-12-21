@@ -24,3 +24,22 @@ describe('TOON output compressor', () => {
       expect(maybeEncodeJsonAsToon('plain console log line')).toBe('plain console log line');
    });
 });
+
+import { compactJsonText, projectJsonFields } from '../../src/toon.js';
+
+describe('compact & fields projection', () => {
+   it('strips null, undefined, and empty fields', () => {
+      const raw = JSON.stringify({ a: 1, b: null, c: '', d: [], e: {}, f: 'ok' });
+
+      expect(compactJsonText(raw)).toBe('{"a":1,"f":"ok"}');
+   });
+
+   it('projects objects and arrays to selected keys', () => {
+      const raw = JSON.stringify([
+         { name: 'a', value: 1, extra: 'drop' },
+         { name: 'b', value: 2, extra: 'drop' },
+      ]);
+
+      expect(projectJsonFields(raw, [ 'name', 'value' ])).toBe('[{"name":"a","value":1},{"name":"b","value":2}]');
+   });
+});
