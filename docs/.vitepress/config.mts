@@ -106,9 +106,9 @@ export default defineConfig({
 
    markdown: {
       theme: {
-         light: 'material-theme-lighter',
-         dark: 'material-theme-palenight',
+         light: 'github-light',
+         dark: 'github-dark-default',
       },
-      lineNumbers: true,
+      lineNumbers: false,
    },
 });

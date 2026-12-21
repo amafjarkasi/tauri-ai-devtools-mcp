@@ -299,7 +299,10 @@ html:not(.dark) .VPNavBar {
   font-size: 12.5px;
   line-height: 1.75;
   color: var(--td-term-fg);
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow-x: hidden;
   background: transparent;
 }
 
@@ -450,14 +453,17 @@ html:not(.dark) .VPNavBar {
 
 .td-step pre {
   margin: 0;
-  padding: 12px;
+  padding: 12px 14px;
   border-radius: 6px;
   background: var(--vp-code-block-bg);
   border: 1px solid var(--vp-c-border);
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
-  line-height: 1.6;
-  overflow-x: auto;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow-x: hidden;
   color: var(--vp-code-color);
 }
 
@@ -479,17 +485,133 @@ html:not(.dark) .VPNavBar {
   text-decoration: underline;
 }
 
-/* Inner docs pages */
-div[class*='language-'] {
-  background: var(--vp-code-block-bg);
-  border: 1px solid var(--vp-c-border);
-  border-radius: 8px;
-}
-
-.vp-code-group {
+/* Inner docs pages & code blocks */
+.vp-doc div[class*='language-'] {
+  position: relative;
+  margin: 18px 0;
+  background: var(--vp-code-block-bg) !important;
   border: 1px solid var(--vp-c-border);
   border-radius: 8px;
   overflow: hidden;
+}
+
+.vp-doc div[class*='language-'] pre {
+  margin: 0 !important;
+  padding: 36px 18px 16px !important;
+  overflow-x: hidden !important;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  background: transparent !important;
+}
+
+.vp-doc div[class*='language-'] pre code {
+  display: block;
+  width: 100%;
+  padding: 0 !important;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px !important;
+  line-height: 1.65 !important;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  font-variant-ligatures: none;
+}
+
+.vp-doc div[class*='language-'] > span.lang {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--vp-c-text-3);
+  background: var(--vp-c-bg-alt);
+  border-bottom: 1px solid var(--vp-c-border);
+  opacity: 1 !important;
+}
+
+.vp-doc div[class*='language-'] > button.copy {
+  top: 4px !important;
+  right: 6px !important;
+  width: 24px !important;
+  height: 20px !important;
+  border-radius: 4px !important;
+  border: 1px solid transparent !important;
+  background-color: transparent !important;
+  opacity: 0.7 !important;
+  z-index: 3;
+}
+
+.vp-doc div[class*='language-'] > button.copy:hover,
+.vp-doc div[class*='language-'] > button.copy.copied {
+  opacity: 1 !important;
+  border-color: var(--vp-c-border) !important;
+  background-color: var(--vp-c-bg-elv) !important;
+}
+
+.vp-doc div[class*='language-'] .highlighted {
+  margin: 0 -18px !important;
+  padding: 0 18px !important;
+  background-color: var(--vp-c-brand-soft) !important;
+}
+
+.vp-code-group {
+  margin: 18px 0;
+  border: 1px solid var(--vp-c-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--vp-code-block-bg);
+}
+
+.vp-code-group .tabs {
+  margin: 0 !important;
+  padding: 0 10px !important;
+  background: var(--vp-c-bg-alt) !important;
+  border-bottom: 1px solid var(--vp-c-border);
+  box-shadow: none !important;
+}
+
+.vp-code-group .tabs label {
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  padding: 8px 10px !important;
+  color: var(--vp-c-text-2);
+}
+
+.vp-code-group .tabs input:checked + label {
+  color: var(--vp-c-text-1) !important;
+}
+
+.vp-code-group .tabs label::after {
+  background-color: var(--vp-c-brand-1) !important;
+  height: 2px !important;
+}
+
+.vp-code-group div[class*='language-'] {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+.vp-code-group div[class*='language-'] > span.lang {
+  display: none !important;
+}
+
+.vp-code-group div[class*='language-'] pre {
+  padding: 16px 18px !important;
+}
+
+.vp-code-group div[class*='language-'] > button.copy {
+  top: 8px !important;
+  right: 8px !important;
 }
 
 .vp-doc :not(pre) > code {
@@ -499,6 +621,7 @@ div[class*='language-'] {
   border-radius: 4px;
   font-size: 0.875em;
   border: 1px solid var(--vp-c-border);
+  overflow-wrap: anywhere;
 }
 
 .vp-doc h2 {
