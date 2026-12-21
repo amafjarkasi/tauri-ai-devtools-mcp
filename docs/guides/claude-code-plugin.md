@@ -18,19 +18,19 @@ agent skills directly into Claude Code without manual file editing.
 
 In Claude Code, run:
 
-```
+```text
 /plugin marketplace add hypothesi/mcp-server-tauri
 ```
 
 ### 2. Install the plugin
 
-```
+```text
 /plugin install tauri-mcp-cli
 ```
 
 ### 3. Verify
 
-```
+```text
 /plugin list
 ```
 
@@ -62,7 +62,7 @@ The plugin provides:
 
 The plugin follows the standard Claude Code Plugin format:
 
-```
+```text
 packages/cli/
 ├── .claude-plugin/
 │   └── plugin.json          # Plugin metadata

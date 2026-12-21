@@ -12,9 +12,8 @@ const version = ref(''),
 
 onMounted(async () => {
    try {
-      // Fetch latest release from GitHub API
       const response = await fetch(
-         'https://api.github.com/repos/hypothesi/mcp-server-tauri/releases/latest'
+         'https://api.github.com/repos/amafjarkasi/tauri-ai-devtools-mcp/releases/latest'
       );
 
       if (response.ok) {
@@ -34,12 +33,15 @@ onMounted(async () => {
 .version-badge {
    display: inline-flex;
    align-items: center;
-   padding: 2px 8px;
-   font-size: 12px;
+   padding: 1px 7px;
+   font-family: var(--vp-font-family-mono);
+   font-size: 11px;
    font-weight: 500;
-   color: var(--vp-c-brand-1);
-   background-color: var(--vp-c-brand-soft);
-   border-radius: 10px;
+   line-height: 1.5;
+   color: var(--vp-c-text-2);
+   background-color: var(--vp-c-bg-elv);
+   border: 1px solid var(--vp-c-border);
+   border-radius: 5px;
    margin-left: 8px;
 }
 </style>

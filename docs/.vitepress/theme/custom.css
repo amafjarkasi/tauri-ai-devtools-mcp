@@ -538,6 +538,14 @@ html:not(.dark) .VPNavBar {
   opacity: 1 !important;
 }
 
+.vp-doc div[class*='language-'] > span.lang:empty {
+  display: none !important;
+}
+
+.vp-doc div[class='language-'] pre {
+  padding-top: 16px !important;
+}
+
 .vp-doc div[class*='language-'] > button.copy {
   top: 4px !important;
   right: 6px !important;
@@ -722,7 +730,37 @@ html:not(.dark) .VPNavBar {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--vp-c-text-1);
-  margin-bottom: 4px;
+  margin: 0 0 6px;
+}
+
+.vp-doc .custom-block p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.vp-doc .custom-block p + p {
+  margin-top: 8px;
+}
+
+.vp-doc table code {
+  font-size: 0.82em;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .vp-doc table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .td-page {
+    padding: 40px 18px 64px;
+  }
+
+  .td-title {
+    font-size: 2rem;
+  }
 }
 
 .VPSidebar {

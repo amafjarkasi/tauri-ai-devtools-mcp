@@ -8,7 +8,7 @@ description: Built-in MCP prompt templates for setting up the bridge plugin, fix
 MCP [prompts](https://modelcontextprotocol.io/specification/2025-06-18/server/prompts) are user-invoked workflow templates. In clients such as Claude Desktop, Claude Code, and Cursor, they appear as slash commands.
 
 ::: warning Client support
-Some MCP clients do not yet support prompts (for example, Windsurf). If slash commands are unavailable in your client, ask the AI in plain language using the steps listed below or see [Getting Started](/guides/getting-started#manual-prompt-instructions).
+Some MCP clients do not yet support prompts (for example, Windsurf). If slash commands are unavailable in your client, ask the AI in plain language using the steps listed below or see [Getting Started](/guides/getting-started).
 :::
 
 ## Available Prompts

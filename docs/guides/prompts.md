@@ -11,8 +11,8 @@ head:
 
 [Prompts](https://modelcontextprotocol.io/specification/2025-06-18/server/prompts) are pre-built templates that guide your AI assistant through multi-step workflows. In MCP clients like Claude Desktop, Cursor, and VS Code, these appear as **slash commands** you can invoke directly.
 
-::: warning Prompts Not Supported Everywhere
-Some MCP clients don't support prompts yet (e.g., [Windsurf](https://codeium.mintlify.app/windsurf/cascade/mcp#general-information)). If slash commands don't work in your editor, see the [Getting Started guide](/guides/getting-started#manual-prompt-instructions) for a workaround.
+::: warning Client support
+Some MCP clients do not support prompts yet (for example, [Windsurf](https://codeium.mintlify.app/windsurf/cascade/mcp#general-information)). If slash commands are unavailable in your editor, ask the AI in plain language or see the [Getting Started guide](/guides/getting-started).
 :::
 
 ## What Are Prompts?
@@ -24,7 +24,7 @@ While **tools** are individual actions the AI can take (like taking a screenshot
 | **Control** | AI-controlled | User-controlled |
 | **Scope** | Single action | Multi-step workflow |
 | **Invocation** | AI decides when to use | You type a slash command |
-| **Example** | `tauri_webview_screenshot` | `/fix-webview-errors` |
+| **Example** | `tauri_inspect(op: "screenshot")` | `/fix-webview-errors` |
 
 ## Available Prompts
 
@@ -39,7 +39,7 @@ While **tools** are individual actions the AI can take (like taking a screenshot
 
 **What it does:**
 
-```
+```text
 1. Ensures a session is active with your Tauri app
 2. Activates a visual element picker overlay
 3. You click the element you want to discuss
@@ -53,7 +53,7 @@ While **tools** are individual actions the AI can take (like taking a screenshot
 
 **Example session:**
 
-```
+```text
 You: /select this button should be green instead of blue
 
 AI: I'll help you change the button color. Let me activate the element picker...
@@ -88,7 +88,7 @@ Claude Code has two open bugs that affect this prompt: optional arguments still 
 
 **What it does:**
 
-```
+```text
 1. Connects to your running Tauri app
 2. Retrieves console logs and errors from the webview
 3. Analyzes error messages and stack traces
@@ -105,7 +105,7 @@ Claude Code has two open bugs that affect this prompt: optional arguments still 
 
 **Example session:**
 
-```
+```text
 You: /fix-webview-errors
 
 AI: I'll help you find and fix JavaScript errors in your Tauri app.
@@ -133,7 +133,7 @@ AI: I'll help you find and fix JavaScript errors in your Tauri app.
 
 Type the command in the chat input:
 
-```
+```text
 /fix-webview-errors
 ```
 
@@ -141,7 +141,7 @@ Type the command in the chat input:
 
 Use the command in the Copilot or AI chat panel:
 
-```
+```text
 /fix-webview-errors
 ```
 
