@@ -28,11 +28,101 @@
 (function(params) {
    const { action, selector, strategy, nth, x, y, duration, scrollX, scrollY, value, targetSelector, fields, modifiers, attribute } = params;
 
+   // Self-healing fallback: when the primary selector finds nothing (the element
+   // moved, was renamed, or was restyled), re-anchor by treating the selector as
+   // a text query, then as a role+name query, then by extracting meaningful
+   // tokens from a CSS-ish selector. A broken selector usually still contains
+   // the element's visible text or a recognizable token, so this recovers the
+   // intended target instead of failing the interaction.
+   // Returns the healed element, or null when nothing matches.
+   function healElement(selectorOrRef) {
+      // Try the selector as visible text first.
+      var asText = window.__MCP__.resolveAll(selectorOrRef, 'text');
+      if (asText.length > 0) return asText[0];
+
+      // Then try role + accessible name, parsing "role:button:Login" or falling
+      // back to a bare name (any role) when the selector looks like a name.
+      var roleMatch = selectorOrRef.match(/^role:([^:]+):?(.*)$/);
+      if (roleMatch) {
+         var byRole = window.__MCP__.resolveAll(
+            'role:' + roleMatch[1] + ':' + (roleMatch[2] || ''),
+            'role'
+         );
+         if (byRole.length > 0) return byRole[0];
+      }
+
+      // Extract meaningful search tokens from the selector. For a CSS-ish
+      // selector like ".btn-primary.submit-button" or "#submit-btn", pull the
+      // id/class segments (splitting on . # : and whitespace) so ".submit-button"
+      // can heal to an element named "Submit" or with a "submit" token.
+      var tokens = selectorOrRef
+         .toLowerCase()
+         .split(/[.#:\s>\[\]]+/)
+         .map(function(t) { return t.replace(/-([a-z])/g, function(m, c) { return c.toUpperCase(); }).replace(/[^a-z0-9]/g, ''); })
+         .filter(function(t) { return t.length >= 3; });
+
+      // Try each token as a name match against interactive elements.
+      var interactive = document.querySelectorAll(
+         'a,button,input,select,textarea,summary,[role],[data-testid],[tabindex]'
+      );
+      var rendered = [];
+      for (var i = 0; i < interactive.length; i++) {
+         if (window.__MCP__.isRendered(interactive[i])) rendered.push(interactive[i]);
+      }
+
+      for (var ti = 0; ti < tokens.length; ti++) {
+         var token = tokens[ti];
+         for (var ri = 0; ri < rendered.length; ri++) {
+            var el = rendered[ri];
+            var name = (
+               el.getAttribute('aria-label') ||
+               el.getAttribute('placeholder') ||
+               el.getAttribute('title') ||
+               el.getAttribute('data-testid') ||
+               el.id ||
+               (el.textContent || '')
+            ).toLowerCase();
+            if (!name) continue;
+            // Exact token match wins immediately.
+            if (name === token || name.indexOf(token) !== -1) return el;
+         }
+      }
+
+      // Last resort: any interactive element whose accessible name contains the
+      // whole selector text (case-insensitive).
+      var needle = selectorOrRef.toLowerCase();
+      for (var ni = 0; ni < rendered.length; ni++) {
+         var nel = rendered[ni];
+         var nname = (
+            nel.getAttribute('aria-label') ||
+            nel.getAttribute('placeholder') ||
+            nel.getAttribute('title') ||
+            nel.getAttribute('data-testid') ||
+            (nel.textContent || '')
+         ).toLowerCase();
+         if (nname && nname.indexOf(needle) !== -1) return nel;
+      }
+      return null;
+   }
+
+   // Set when the last resolveElement call had to self-heal, so the result can
+   // surface that the selector was re-anchored rather than matched directly.
+   var lastHealed = false;
+
    function resolveElement(selectorOrRef) {
+      lastHealed = false;
       if (!selectorOrRef) return null;
       var matches = window.__MCP__.resolveAll(selectorOrRef, strategy);
 
-      if (matches.length === 0) throw new Error('Element not found: ' + selectorOrRef);
+      // Self-heal when the primary selector finds nothing.
+      if (matches.length === 0) {
+         var healed = healElement(selectorOrRef);
+         if (healed) {
+            lastHealed = true;
+            return healed;
+         }
+         throw new Error('Element not found: ' + selectorOrRef);
+      }
       if (typeof nth === 'number') {
          if (!matches[nth]) {
             throw new Error('nth=' + nth + ' is out of range, ' + matches.length + ' matches for ' + selectorOrRef);
@@ -43,6 +133,12 @@
          throw new Error(describeAmbiguity(selectorOrRef, matches));
       }
       return matches[0];
+   }
+
+   // A note appended to the result when the selector was self-healed, so the
+   // agent knows the target was re-anchored (and may want to update its locator).
+   function healHint() {
+      return lastHealed ? ' (self-healed: selector re-anchored by text/role)' : '';
    }
 
    function describeAmbiguity(selectorOrRef, matches) {
@@ -62,10 +158,15 @@
    }
 
    function matchHint() {
-      if (!selector) return '';
-      var count = window.__MCP__.countAll(selector, strategy);
-      if (count > 1) return ' (+' + (count - 1) + ' more match' + (count - 1 === 1 ? '' : 'es') + ')';
-      return '';
+      var hint = '';
+      if (selector) {
+         var count = window.__MCP__.countAll(selector, strategy);
+         if (count > 1) hint += ' (+' + (count - 1) + ' more match' + (count - 1 === 1 ? '' : 'es') + ')';
+      }
+      // Surface self-healing so the agent knows the target was re-anchored by
+      // text/role rather than matched by the given selector directly.
+      hint += healHint();
+      return hint;
    }
 
    // Is an element "actionable"? Mirrors Playwright's actionability model:

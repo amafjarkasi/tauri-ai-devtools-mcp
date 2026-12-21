@@ -39,7 +39,7 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
 | `fields` | `object[]` | For `fill_form` | List of `{ selector, value }` pairs to populate in one call. |
 | `windowId` | `string` | No | Target window label (default: `'main'`). |
 
-::: tip Actionability, scroll-into-view & visual feedback
+::: tip Actionability, scroll-into-view, self-healing & visual feedback
 Selector-based interactions automatically scroll the target into view before
 acting, so elements below the fold are reachable without a manual scroll step.
 The driver checks Playwright-style actionability before firing — **visible**
@@ -49,6 +49,14 @@ events** (topmost hit target, not obscured by an overlay), and **stable** (not
 mid-animation). Issues surface as soft warnings in the result (e.g.
 `(warning: element is obscured by another element, mid-animation)`) without
 failing coordinate-based interactions.
+
+When a selector finds nothing (the element moved, was renamed, or was
+restyled), the driver **self-heals**: it re-anchors the target by treating the
+selector as visible text, then as a role + accessible name, then by extracting
+meaningful tokens from a CSS-ish selector (e.g. `.submit-button` → an element
+named "Submit"). A healed match is flagged in the result
+(`(self-healed: selector re-anchored by text/role)`) so the agent knows it may
+want to update its locator.
 
 Each interaction also briefly **flashes an outline** over the element it acted
 on, so a human watching (or the agent, via a follow-up screenshot) can confirm
