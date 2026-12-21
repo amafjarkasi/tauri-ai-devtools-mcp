@@ -28,103 +28,71 @@ While **tools** are individual actions the AI can take (like taking a screenshot
 
 ## Available Prompts
 
-### /select
+| Command | Arguments | Summary |
+|---|---|---|
+| `/setup` | None | Install and configure `tauri-plugin-mcp-bridge` in a Tauri v2 project. |
+| `/select` | `message` (optional) | Visually pick an element in your running app and share its metadata and screenshot. |
+| `/fix-webview-errors` | None | Connect to your running app, collect webview errors, locate source files, and propose fixes. |
 
-**Purpose:** Visually select an element in your running Tauri app so you can discuss it with the AI.
+### `/setup`
 
-**When to use:**
-- You want to point at a specific element and ask the AI about it
-- You see a styling issue and want to show the AI exactly which element
-- You want the AI to inspect or modify a particular UI component
+Sets up `tauri-plugin-mcp-bridge` in your Tauri v2 project.
 
-**What it does:**
+1. Adds `tauri-plugin-mcp-bridge` to `src-tauri/Cargo.toml` under `[target.'cfg(debug_assertions)'.dependencies]`.
+2. Registers the plugin in `src-tauri/src/lib.rs` (or `main.rs`).
+3. Enables `withGlobalTauri` in `src-tauri/tauri.conf.json`.
+4. Adds the required plugin permissions to your capabilities file.
+
+**Usage:**
 
 ```text
-1. Ensures a session is active with your Tauri app
-2. Activates a visual element picker overlay
-3. You click the element you want to discuss
-4. The AI receives element metadata and a screenshot
-5. The AI responds using that context
+/setup
 ```
 
-**Prerequisites:**
-- Your Tauri app must be running with the MCP bridge plugin installed
-- `withGlobalTauri` must be enabled in `tauri.conf.json`
+### `/select`
 
-**Example session:**
+Opens a visual picker overlay in your running Tauri app so you can point at an element and discuss it with the AI.
+
+1. Ensures an active bridge session (`tauri_session(op: "connect")`).
+2. Activates the highlight overlay (`tauri_inspect(op: "select")`).
+3. Click any element to send its selector, computed styles, parent chain, and a cropped PNG screenshot to the AI.
+
+**Prerequisites:** App running in dev mode with `tauri-plugin-mcp-bridge` and `withGlobalTauri: true`.
+
+**Example:**
 
 ```text
 You: /select this button should be green instead of blue
 
-AI: I'll help you change the button color. Let me activate the element picker...
-
-    [Picker overlay appears in your app]
-    [You click the button]
-
-    I can see the button you selected:
-    - Element: <button> with class "btn-primary"
-    - Current color: rgb(59, 130, 246) (blue)
-    - CSS Selector: .action-bar > button.btn-primary
-
-    I'll update the CSS to change it to green...
+AI:  Selected <button class="btn-primary"> (.action-bar > button.btn-primary)
+     Current color: rgb(59, 130, 246)
+     Updating the stylesheet rule to green...
 ```
 
-You can also use `/select` without a message — the AI will simply ask you what you'd like to do with the selected element.
-
-::: warning Claude Code users
-Claude Code has two open bugs that affect this prompt: optional arguments still require at least one character ([#5597](https://github.com/anthropics/claude-code/issues/5597)), and multi-word arguments get truncated to the first word ([#14210](https://github.com/anthropics/claude-code/issues/14210)). Until those are fixed, type your message in regular chat before invoking `/select` instead of as a slash-command argument. Other MCP clients (Claude Desktop, Cursor) work as expected.
+::: warning Claude Code argument quirks
+Due to upstream issues in Claude Code (`#5597` and `#14210`), optional prompt arguments may require at least one character or truncate multi-word values. Invoke `/select` without an argument and describe the change in regular chat instead.
 :::
 
----
+### `/fix-webview-errors`
 
-### /fix-webview-errors
+Finds and fixes JavaScript errors in your Tauri app's webview.
 
-**Purpose:** Find and fix JavaScript errors in your Tauri app's webview.
+1. Connects to your running Tauri app (`tauri_session(op: "connect")`).
+2. Reads console logs and errors (`tauri_logs(op: "read", params: { source: "console" })`).
+3. Parses stack traces and locates the matching source files.
+4. Proposes concrete fixes for each error and cleans up the session.
 
-**When to use:**
-- Your app is showing unexpected behavior
-- You see errors in the browser console
-- Something isn't working and you're not sure why
+**Prerequisites:** App running in dev mode with `tauri-plugin-mcp-bridge` and `withGlobalTauri: true`.
 
-**What it does:**
-
-```text
-1. Connects to your running Tauri app
-2. Retrieves console logs and errors from the webview
-3. Analyzes error messages and stack traces
-4. Identifies the type of error (TypeError, ReferenceError, etc.)
-5. Locates the problematic source code
-6. Proposes concrete fixes
-7. Cleans up the session
-```
-
-**Prerequisites:**
-- Your Tauri app must be running
-- The MCP bridge plugin must be installed
-- `withGlobalTauri` must be enabled in `tauri.conf.json`
-
-**Example session:**
+**Example:**
 
 ```text
 You: /fix-webview-errors
 
-AI: I'll help you find and fix JavaScript errors in your Tauri app.
-
-    Starting automation session... ✓ Connected on port 9223
-
-    Retrieving console logs...
-
-    Found 2 errors:
-
-    1. TypeError: Cannot read property 'map' of undefined
-       at UserList.vue:42
-
-    2. ReferenceError: fetchUsers is not defined
-       at App.vue:15
-
-    Let me analyze these...
-
-    [AI continues to locate code and propose fixes]
+AI:  Connected on port 9223. Found 2 console errors:
+     1. TypeError: Cannot read property 'map' of undefined (UserList.vue:42)
+     2. ReferenceError: fetchUsers is not defined (App.vue:15)
+     Locating source files and preparing fixes...
 ```
 
 ## How to Use Prompts
