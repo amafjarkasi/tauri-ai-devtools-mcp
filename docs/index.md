@@ -78,3 +78,7 @@ Register it in `src-tauri/src/lib.rs`:
     );
 }
 ```
+
+## Agent-Readable Docs
+
+This site publishes an [`llms.txt`](/llms.txt) bundle via `vitepress-plugin-llms` so AI agents can ingest the documentation in a single fetch.
