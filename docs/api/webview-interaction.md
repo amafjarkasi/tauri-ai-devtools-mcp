@@ -26,7 +26,7 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
 |---|---|---|---|
 | `action` | `string` | Yes | One of the interaction actions below. |
 | `selector` | `string` | No | CSS selector, XPath, text content, or snapshot ref (e.g., `ref=e3`). |
-| `strategy` | `'css' \| 'xpath' \| 'text'` | No | Selector strategy (default: `'css'`). |
+| `strategy` | `'css' \| 'xpath' \| 'text' \| 'role'` | No | Selector strategy (default: `'css'`). `"role"` finds by ARIA role + accessible name (e.g. role `button` named `Login`) — the most resilient strategy. Also accepts an inline `role:button:Login` selector. |
 | `nth` | `number` | No | Zero-based index to disambiguate multiple matches. |
 | `x`, `y` | `number` | No | Direct viewport coordinates (for coordinate-based interactions). |
 | `duration` | `number` | No | Duration in ms (default: `500` for `long-press`, `300` for `swipe`). |
@@ -141,6 +141,19 @@ Read an element's state to verify it (full state, or a single attribute):
   "arguments": {
     "op": "interact",
     "params": { "action": "read", "selector": "#status", "attribute": "data-state" }
+  }
+}
+```
+
+Find and click by ARIA role + accessible name — the most resilient strategy,
+surviving layout, class, and wording changes:
+
+```json
+{
+  "name": "tauri_ui",
+  "arguments": {
+    "op": "interact",
+    "params": { "action": "click", "selector": "role:button:Submit", "strategy": "role" }
   }
 }
 ```

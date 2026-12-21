@@ -34,10 +34,13 @@ export const WindowTargetSchema = z.object({
  * Reusable strategy field for tools that accept a selector.
  * Defaults to 'css' for backward compatibility.
  */
-const selectorStrategyField = z.enum([ 'css', 'xpath', 'text' ]).default('css').describe(
+const selectorStrategyField = z.enum([ 'css', 'xpath', 'text', 'role' ]).default('css').describe(
    'Selector strategy: "css" (default) for CSS selectors, "xpath" for XPath expressions, ' +
-   '"text" to find elements by text content, with fallback to placeholder, aria-label, ' +
-   'and title attributes. Ref IDs (e.g., "ref=e3") work with any strategy.'
+   '"text" to find elements by text content (with fallback to placeholder, aria-label, ' +
+   'and title), or "role" to find by ARIA role + accessible name (e.g. role "button" named ' +
+   '"Login" — the most resilient strategy, surviving layout/class/wording changes). Ref IDs ' +
+   '(e.g., "ref=e3") work with any strategy. The "role" strategy also accepts an inline ' +
+   'selector like "role:button:Login".'
 );
 
 /**
