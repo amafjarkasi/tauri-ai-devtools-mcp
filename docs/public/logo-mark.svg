@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="cyan" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="112" y1="16" x2="16" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <!-- Top-left to bottom-right cyan orbital -->
+  <rect x="20" y="42" width="88" height="44" rx="22" transform="rotate(-45 64 64)" stroke="url(#cyan)" stroke-width="11"/>
+  <!-- Top-right to bottom-left amber orbital -->
+  <rect x="20" y="42" width="88" height="44" rx="22" transform="rotate(45 64 64)" stroke="url(#amber)" stroke-width="11"/>
+  <!-- Clean weaving overlap arc so the two loops interlock naturally -->
+  <path d="M51 51L77 77" stroke="url(#cyan)" stroke-width="11" stroke-linecap="round"/>
+  <!-- Center 4-point AI spark -->
+  <path d="M64 49C65.8 57.5 70.5 62.2 79 64C70.5 65.8 65.8 70.5 64 79C62.2 70.5 57.5 65.8 49 64C57.5 62.2 62.2 57.5 64 49Z" fill="#f8fafc"/>
+</svg>

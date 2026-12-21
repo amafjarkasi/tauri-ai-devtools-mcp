@@ -1,19 +1,30 @@
 <div align="center">
 
-<img src="docs/public/logo.png" alt="tauri-ai-devtools-mcp logo" width="128" height="128" />
+<img src="docs/public/logo-mark.svg" alt="Tauri AI DevTools logo" width="96" height="96" />
 
-# tauri-ai-devtools-mcp
+<h1>Tauri AI DevTools</h1>
 
-**Let your AI assistant actually see, click, test, and debug your Tauri app — in real time.**
+<p><strong>Let your AI assistant see, click, test, and debug your Tauri app — in real time.</strong></p>
 
-An all-in-one developer toolkit (MCP server + Rust plugin) that connects AI coding assistants like **Claude Code, Cursor, Windsurf, Zed, Codex, and Antigravity** directly to your running **Tauri v2** desktop or mobile app.
+<p>
+  An MCP server &amp; Rust bridge plugin connecting <strong>Claude Code, Cursor, Windsurf, Zed, Codex, and Antigravity</strong><br/>
+  directly to your running <strong>Tauri v2</strong> desktop or mobile app.
+</p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-8b5cf6?style=flat-square)](LICENSE)
-[![Tauri v2](https://img.shields.io/badge/Tauri-v2-f59e0b?style=flat-square&logo=tauri&logoColor=white)](https://v2.tauri.app)
-[![MCP Ready](https://img.shields.io/badge/MCP-2025--2026-0ea5e9?style=flat-square)](https://modelcontextprotocol.io)
-[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20iOS%20%7C%20Android-334155?style=flat-square)](#)
+<p>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8b5cf6?style=flat-square" alt="License: MIT" /></a>
+  <a href="https://v2.tauri.app"><img src="https://img.shields.io/badge/Tauri-v2-f59e0b?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" /></a>
+  <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--2026-0ea5e9?style=flat-square" alt="MCP Spec" /></a>
+  <img src="https://img.shields.io/badge/Win%20%7C%20macOS%20%7C%20Linux%20%7C%20iOS%20%7C%20Android-334155?style=flat-square" alt="Platforms" />
+</p>
 
-[What It Does](#-what-it-does) · [Example Prompts](#-things-you-can-ask-your-ai) · [Quick Start](#-quick-start) · [Full Tool List](#-full-tool-reference) · [Safety Modes](#-safety--speed-flags)
+<p>
+  <a href="#-what-it-does">What It Does</a> ·
+  <a href="#-things-you-can-ask-your-ai">Example Prompts</a> ·
+  <a href="#-quick-start">Quick Start</a> ·
+  <a href="#-full-tool-reference">Full Tool List</a> ·
+  <a href="#-safety--speed-flags">Safety Modes</a>
+</p>
 
 </div>
 
