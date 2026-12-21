@@ -231,9 +231,18 @@ surviving layout, class, and wording changes:
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `type` | `string` | Yes | `'selector'`, `'gone'`, `'text'`, `'url'`, `'ipc-event'`, `'network-idle'`, `'dom-mutation'`. |
-| `value` | `string` | Usually | Selector/ref, text substring, URL substring, or IPC event name. |
+| `value` | `string` | Usually | Selector/ref, text substring, URL substring, or IPC event/command name. |
 | `timeout` | `number` | No | Timeout in ms (default: `5000`). |
 | `windowId` | `string` | No | Target window label (default: `'main'`). |
+
+::: tip Resilient waiting
+The wait degrades gracefully: a resolver error (e.g. the shared `__MCP__`
+resolver not yet loaded, or a bad selector) is treated as "not found yet" and
+the wait keeps polling, rather than failing. Polling uses a mild backoff
+(100ms early, 250ms later). `ipc-event` resolves when a **new** IPC event
+appears (or one matching the given command/event name), tracking a baseline so
+it doesn't resolve on an event that was already present.
+:::
 
 ```json
 {

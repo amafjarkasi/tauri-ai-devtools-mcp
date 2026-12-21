@@ -186,7 +186,11 @@ export const KeyboardSchema = WindowTargetSchema.extend({
 export const WaitForSchema = WindowTargetSchema.extend({
    type: z.enum([ 'selector', 'text', 'gone', 'url', 'network-idle', 'dom-mutation', 'ipc-event' ])
       .describe('What to wait for'),
-   value: z.string().describe('Selector, text content, URL substring, idle ms (default 500), or IPC event name'),
+   value: z.string().describe(
+      'Selector/ref, text content, URL substring, idle ms (default 500), or an ' +
+      'IPC event/command name to wait for (ipc-event resolves on a new event, or ' +
+      'one matching the name)'
+   ),
    strategy: selectorStrategyField.describe(
       'Selector strategy (applies when type is "selector" or "gone"): "css" (default), "xpath", or "text".'
    ),
