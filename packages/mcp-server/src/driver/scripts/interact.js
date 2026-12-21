@@ -28,6 +28,10 @@
 (function(params) {
    const { action, selector, strategy, nth, x, y, duration, scrollX, scrollY, value, targetSelector, fields, modifiers, attribute } = params;
 
+   // The healing method that produced the last healed element, used to report
+   // confidence: 'text'/'role' are stronger signals than a fuzzy token match.
+   var lastHealMethod = 'text';
+
    // Self-healing fallback: when the primary selector finds nothing (the element
    // moved, was renamed, or was restyled), re-anchor by treating the selector as
    // a text query, then as a role+name query, then by extracting meaningful
@@ -38,7 +42,7 @@
    function healElement(selectorOrRef) {
       // Try the selector as visible text first.
       var asText = window.__MCP__.resolveAll(selectorOrRef, 'text');
-      if (asText.length > 0) return asText[0];
+      if (asText.length > 0) { lastHealMethod = 'text'; return asText[0]; }
 
       // Then try role + accessible name, parsing "role:button:Login" or falling
       // back to a bare name (any role) when the selector looks like a name.
@@ -48,7 +52,7 @@
             'role:' + roleMatch[1] + ':' + (roleMatch[2] || ''),
             'role'
          );
-         if (byRole.length > 0) return byRole[0];
+         if (byRole.length > 0) { lastHealMethod = 'role'; return byRole[0]; }
       }
 
       // Extract meaningful search tokens from the selector. For a CSS-ish
@@ -84,7 +88,7 @@
             ).toLowerCase();
             if (!name) continue;
             // Exact token match wins immediately.
-            if (name === token || name.indexOf(token) !== -1) return el;
+            if (name === token || name.indexOf(token) !== -1) { lastHealMethod = 'token'; return el; }
          }
       }
 
@@ -108,9 +112,14 @@
    // Set when the last resolveElement call had to self-heal, so the result can
    // surface that the selector was re-anchored rather than matched directly.
    var lastHealed = false;
+   // Confidence in the last resolution: 'high' (direct selector match), 'medium'
+   // (healed by text/role), 'low' (fuzzy token match). Lets the agent decide
+   // whether to trust the target or re-verify with a snapshot/screenshot.
+   var lastConfidence = 'high';
 
    function resolveElement(selectorOrRef) {
       lastHealed = false;
+      lastConfidence = 'high';
       if (!selectorOrRef) return null;
       var matches = window.__MCP__.resolveAll(selectorOrRef, strategy);
 
@@ -119,6 +128,10 @@
          var healed = healElement(selectorOrRef);
          if (healed) {
             lastHealed = true;
+            // Confidence by healing method: text/role are strong signals, a
+            // fuzzy token match is weaker. The agent can decide whether to
+            // trust the match or re-verify with a snapshot/screenshot.
+            lastConfidence = lastHealMethod === 'token' ? 'low' : 'medium';
             return healed;
          }
          throw new Error('Element not found: ' + selectorOrRef);
@@ -132,13 +145,29 @@
       if (matches.length > 1 && strategy === 'text') {
          throw new Error(describeAmbiguity(selectorOrRef, matches));
       }
+      // Multiple direct matches: the first is a reasonable pick but not certain.
+      if (matches.length > 1) {
+         lastConfidence = 'medium';
+      }
       return matches[0];
    }
 
-   // A note appended to the result when the selector was self-healed, so the
-   // agent knows the target was re-anchored (and may want to update its locator).
+   // A note appended to the result describing how the target was resolved and
+   // how confident the driver is, so the agent knows when to trust the match or
+   // re-verify (e.g. a healed/fuzzy match warrants a snapshot or screenshot).
    function healHint() {
-      return lastHealed ? ' (self-healed: selector re-anchored by text/role)' : '';
+      if (!lastHealed) {
+         return lastConfidence === 'medium'
+            ? ' (multiple matches; used the first — medium confidence)'
+            : '';
+      }
+      if (lastHealMethod === 'text') {
+         return ' (self-healed by visible text — medium confidence)';
+      }
+      if (lastHealMethod === 'role') {
+         return ' (self-healed by role + accessible name — medium confidence)';
+      }
+      return ' (self-healed by token match — low confidence; verify with a snapshot or screenshot)';
    }
 
    function describeAmbiguity(selectorOrRef, matches) {

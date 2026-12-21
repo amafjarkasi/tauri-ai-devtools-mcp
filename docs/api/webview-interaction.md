@@ -64,9 +64,21 @@ When a selector finds nothing (the element moved, was renamed, or was
 restyled), the driver **self-heals**: it re-anchors the target by treating the
 selector as visible text, then as a role + accessible name, then by extracting
 meaningful tokens from a CSS-ish selector (e.g. `.submit-button` → an element
-named "Submit"). A healed match is flagged in the result
-(`(self-healed: selector re-anchored by text/role)`) so the agent knows it may
-want to update its locator.
+named "Submit").
+
+Each result also reports **how confident** the driver is in the resolved target,
+so the agent knows when to trust the match or re-verify:
+
+| Resolution | Confidence note |
+| --- | --- |
+| Direct selector match | *(none — high confidence)* |
+| Multiple matches | `(multiple matches; used the first — medium confidence)` |
+| Healed by visible text | `(self-healed by visible text — medium confidence)` |
+| Healed by role + name | `(self-healed by role + accessible name — medium confidence)` |
+| Healed by token | `(self-healed by token match — low confidence; verify with a snapshot or screenshot)` |
+
+A medium/low-confidence match is a cue to confirm the target with a snapshot or
+screenshot before acting on it.
 
 Each interaction also briefly **flashes an outline** over the element it acted
 on, so a human watching (or the agent, via a follow-up screenshot) can confirm
