@@ -33,11 +33,11 @@ Forked from [hypothesi/mcp-server-tauri](https://github.com/hypothesi/mcp-server
 
 ## What it covers
 
-- **UI automation:** screenshots, accessibility/structure snapshots (defaulting to `interactiveOnly` with `diff` support), click/hover/drag/scroll, form fills, dropdowns, checkboxes, file uploads, native drag-drop events, and keyboard input.
+- **UI automation:** screenshots, accessibility/structure snapshots (defaulting to `interactiveOnly` with `diff` support), click/hover/drag/scroll, form fills, dropdowns, checkboxes, file uploads, native drag-drop events, keyboard input, and `a11y_audit` (duplicate IDs, missing labels/alt, positive `tabindex`).
 - **Rust backend visibility:** in-memory Rust log ring buffer, automatic panic hook, runtime stall watchdog (`get_telemetry`), optional `log-bridge` and `tracing-bridge` Cargo features, sidecar log forwarding, and cross-platform system logs (`Get-WinEvent`, `journalctl`, `log show`).
-- **Window and app lifecycle:** resize, move, show/hide, minimize/maximize, fullscreen, always-on-top, theme, zoom, create window, monitor listing, URL navigation, reload, cache clear, native DevTools toggle, restart/exit, and managed `tauri dev` start/stop/logs.
+- **Window, mobile, and app lifecycle:** resize, move, show/hide, minimize/maximize, fullscreen, always-on-top, theme, zoom, create window, monitor listing, URL navigation, reload, cache clear, native DevTools toggle, restart/exit, managed `tauri dev` start/stop/logs, and mobile bridge actions (`adb_reverse`, `adb_clear_data`, `adb_devices`, `ios_list`).
 - **IPC and network:** command execution, IPC capture with latency stats, in-flight hanging-call tracking, `Channel<T>` stream counters, `fetch`/`XHR`/`WebSocket` monitoring, request mocking, W3C `traceparent` propagation, CORS/CSP/asset-scope classification, and HAR 1.2 export/replay.
-- **Testing and auditing:** storage/cookie inspection, storage time-travel snapshots (with sandboxed iframe guards), frozen `Date.now()`, native dialog mocks, synthetic deep links, menu/tray/shortcut/single-instance triggers, updater mocks, inline element comment popovers (`Ctrl+Alt+Shift+Click`), keyframe storyboards, DOM mutation replay, `.webm` video clips, capability ACL/CSP/deprecation checks, and composite workflows.
+- **Testing and auditing:** storage/cookie inspection, storage time-travel snapshots (with sandboxed iframe guards), frozen `Date.now()`, native dialog mocks, synthetic deep links, menu/tray/shortcut/single-instance triggers, updater mocks, inline element comment popovers (`Ctrl+Alt+Shift+Click`), keyframe storyboards, DOM mutation replay, `.webm` video clips, pure-Node PNG pixel diffing (with red-highlighted diff output), `bundle_audit` (`dist/` and installer sizes), capability ACL/CSP/deprecation checks, and composite workflows.
 - **MCP protocol support:** `resources/list` and `resources/subscribe` (`notifications/resources/updated`), `resource_link` offloading for outputs over 12 KB, MCP Tasks (`tasks/list`, `tasks/get`, `tasks/cancel`, `tasks/result`), `outputSchema`/`structuredContent`, progressive schema lookup, and an inline dashboard widget (`ui://tauri-mcp/dashboard`).
 - **Token efficiency:** 12 consolidated tools by default, automatic consecutive duplicate collapsing (`×N`) in logs, 3-second cached `list_windows`, `fields: [...]` response projection, `--compact`, and `--format toon`.
 
@@ -134,15 +134,15 @@ Each consolidated tool accepts `{ op, params }`. All 33 legacy flat tool names r
 | `tauri_session` | `connect`, `tasks`, `search`, `schema`, `devices`, `setup` |
 | `tauri_window` | `window`, `app` |
 | `tauri_ui` | `interact`, `keyboard`, `wait`, `batch` |
-| `tauri_inspect` | `find`, `snapshot`, `screenshot`, `select`, `pointed` |
+| `tauri_inspect` | `find`, `snapshot`, `screenshot`, `select`, `pointed`, `a11y_audit` |
 | `tauri_eval` | `js`, `hook` |
 | `tauri_logs` | `read`, `dedup`, `stack`, `sidecar` |
 | `tauri_ipc` | `invoke`, `monitor`, `captured`, `emit`, `state`, `hanging`, `channels` |
 | `tauri_network` | `monitor`, `mock`, `har_export`, `har_replay`, `classify` |
 | `tauri_state` | `storage`, `snapshot`, `clock`, `seed`, `upload`, `drop` |
-| `tauri_native` | `control`, `a11y` |
+| `tauri_native` | `control`, `a11y`, `mobile` |
 | `tauri_record` | `session`, `flow`, `walkthrough`, `trace_export` |
-| `tauri_diagnose` | `bundle`, `workflow`, `doctor`, `capabilities`, `updater`, `sql`, `telemetry`, `diff_save`, `diff_baseline`, `diff_png`, `pr_packet`, `lab`, `trace`, `comments`, `heal` |
+| `tauri_diagnose` | `bundle`, `workflow`, `doctor`, `capabilities`, `updater`, `sql`, `bundle_audit`, `telemetry`, `diff_save`, `diff_baseline`, `diff_png`, `pr_packet`, `lab`, `trace`, `comments`, `heal` |
 
 <details>
 <summary>Legacy flat tool names (33 tools, also exposed via <code>--legacy-tools</code>)</summary>
@@ -228,11 +228,12 @@ Outputs over 12 KB are stored at `tauri://output/{id}` and returned as a `resour
 ```bash
 cd packages/mcp-server
 npm run build
-npm run test:smoke
-npm run test:unit
+npm run test:smoke   # 12 consolidated, 33 legacy, 8 resources, safety guards
+npm run test:unit    # 16 test files (114 passed, 2 skipped)
 
 cd ../tauri-plugin-mcp-bridge
-cargo test --lib
+cargo test --lib     # 22 passed
+cargo test --doc     # 10 passed, 8 ignored
 ```
 
 ## License
