@@ -1,125 +1,43 @@
-<div align="center">
-
-<img src="docs/public/logo-mark.svg" alt="Tauri AI DevTools logo" width="96" height="96" />
-
-<h1>Tauri AI DevTools</h1>
-
-<p><strong>Let your AI assistant see, click, test, and debug your Tauri app — in real time.</strong></p>
-
-<p>
-  An MCP server &amp; Rust bridge plugin connecting <strong>Claude Code, Cursor, Windsurf, Zed, Codex, and Antigravity</strong><br/>
-  directly to your running <strong>Tauri v2</strong> desktop or mobile app.
+<p align="center">
+  <img src="docs/public/logo-mark.svg" alt="Tauri AI DevTools" width="76" height="76" />
 </p>
 
-<p>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8b5cf6?style=flat-square" alt="License: MIT" /></a>
-  <a href="https://v2.tauri.app"><img src="https://img.shields.io/badge/Tauri-v2-f59e0b?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" /></a>
-  <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--2026-0ea5e9?style=flat-square" alt="MCP Spec" /></a>
-  <img src="https://img.shields.io/badge/Win%20%7C%20macOS%20%7C%20Linux%20%7C%20iOS%20%7C%20Android-334155?style=flat-square" alt="Platforms" />
+<h1 align="center">Tauri AI DevTools</h1>
+
+<p align="center">
+  MCP server and Rust bridge plugin for debugging, inspecting, and automating Tauri v2 apps.
 </p>
 
-<p>
-  <a href="#-what-it-does">What It Does</a> ·
-  <a href="#-things-you-can-ask-your-ai">Example Prompts</a> ·
-  <a href="#-quick-start">Quick Start</a> ·
-  <a href="#-full-tool-reference">Full Tool List</a> ·
-  <a href="#-safety--speed-flags">Safety Modes</a>
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square" alt="License" /></a>
+  <a href="https://v2.tauri.app"><img src="https://img.shields.io/badge/tauri-v2-d97706?style=flat-square" alt="Tauri v2" /></a>
+  <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/mcp-stdio-0284c7?style=flat-square" alt="MCP" /></a>
 </p>
 
-</div>
-
 ---
 
-## 💡 The Problem This Solves
+Connects MCP-compatible assistants (Claude Code, Cursor, Windsurf, Zed, Codex, Antigravity) to a running Tauri v2 desktop or mobile app over a local WebSocket. No Playwright, Selenium, or external web drivers required.
 
-Normally, when you build a Tauri app with an AI assistant, the AI is working **blind**:
+Forked from [hypothesi/mcp-server-tauri](https://github.com/hypothesi/mcp-server-tauri) (v0.13.3). Everything upstream works as before, with added coverage for Rust backend logs, window/lifecycle control, network interception, session recording, visual diffing, capability audits, and composite workflows.
 
-| Without `tauri-ai-devtools-mcp` | With `tauri-ai-devtools-mcp` |
-|---|---|
-| You copy-paste error logs from your terminal over and over | The AI reads **both JavaScript and Rust logs** (and crashes) directly |
-| You manually click around after every code edit to check if it worked | The AI **clicks, fills forms, uploads files, reloads, and verifies** automatically |
-| You take screenshots and describe what looks broken | The AI **takes screenshots, compares before/after**, and highlights overflowing layouts |
-| You struggle to explain which button or card has a bug | **`Ctrl+Alt+Shift+Click`** any element to pin a note straight onto it for the AI |
-| Pop-up file pickers and alerts freeze automated tests | Built-in **dialog mocks** let tests glide right past native OS pop-ups |
+## What it covers
 
-> **Built on solid foundations:** This project expands on [`hypothesi/mcp-server-tauri`](https://github.com/hypothesi/mcp-server-tauri) (v0.13.3), keeping full compatibility while adding Rust backend logging, full window & app lifecycle control, network monitoring, visual diffing, session recording (storyboard, DOM replay & video), one-call composite workflows, and modern MCP protocol support.
+- **UI automation:** screenshots, accessibility/structure snapshots (with diff mode), click/hover/drag/scroll, form fills, dropdowns, checkboxes, file uploads, and keyboard input.
+- **Rust backend visibility:** in-memory Rust log ring buffer, panic hook, runtime stall watchdog, optional `log` and `tracing` adapters, sidecar log forwarding, and cross-platform system logs (`Get-WinEvent` on Windows, `journalctl` on Linux, `log show` on macOS).
+- **Window and app lifecycle:** resize, move, show/hide, minimize/maximize, fullscreen, always-on-top, theme, zoom, create window, monitor listing, URL navigation, reload, cache clear, native DevTools toggle, restart/exit, and managed `tauri dev` start/stop/logs.
+- **IPC and network:** command execution, IPC capture with latency stats and hanging-call tracking, `Channel<T>` stream counters, `fetch`/`XHR`/`WebSocket` monitoring, request mocking, W3C `traceparent` propagation, CORS/CSP error classification, and HAR 1.2 export/replay.
+- **Testing helpers:** localStorage/sessionStorage/cookie inspection, storage snapshots, frozen `Date.now()`, native dialog mocks, synthetic deep links, menu/tray/shortcut/single-instance triggers, updater mocks, pinned element notes (`Ctrl+Alt+Shift+Click`), keyframe storyboards, DOM mutation replay, and `.webm` recording.
+- **MCP protocol support:** Resources and `resources/subscribe`, `resource_link` offloading for large outputs (>30 KB), MCP Tasks, `outputSchema`/`structuredContent`, progressive tool discovery (`--slim`), and an inline dashboard resource (`ui://tauri-mcp/dashboard`).
 
----
+## Requirements
 
-## ✨ What It Does
+- Node.js 20+
+- Rust 1.90+ and Cargo
+- Tauri v2 app (`2.12.2` or newer)
 
-<table>
-  <tr>
-    <td width="50%">
-      <h3>👀 See & Control the UI</h3>
-      Take screenshots, read a compact map of every button/input, click, hover, drag-and-drop, fill entire forms in one step, select dropdowns, upload files, and wait for pages or text to change.
-    </td>
-    <td width="50%">
-      <h3>🦀 Watch the Rust Backend</h3>
-      Read Rust logs, panics, runtime stall warnings, and sidecar output right alongside frontend console errors — plus inspect active IPC traffic, latency stats, and slow commands.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <h3>🪟 Full App & Window Control</h3>
-      Move, resize, minimize, maximize, hide, show, create new windows, switch light/dark mode, zoom, check connected monitors, navigate URLs, reload, clear cache, open DevTools, or start/stop <code>tauri dev</code>.
-    </td>
-    <td width="50%">
-      <h3>🎬 Record & Replay Sessions</h3>
-      Capture <b>keyframe storyboards</b> (easy for AI vision), searchable <b>DOM replay timelines</b>, and <b><code>.webm</code> video clips</b> you can drop straight into pull requests.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <h3>🧪 Test Edge Cases Safely</h3>
-      Mock slow or failing API calls, freeze the clock, save & restore browser storage snapshots, mock OS file/confirm dialogs, trigger deep links & tray menus, and run controlled fuzz/click stress tests.
-    </td>
-    <td width="50%">
-      <h3>⚡ One-Call Smart Workflows</h3>
-      Instead of making 8 separate steps, run single-call checks like <b>"click and verify"</b>, <b>"responsive layout sweep"</b>, <b>"memory leak check"</b>, <b>"ship readiness GO/NO-GO"</b>, and <b>"PR proof packet"</b>.
-    </td>
-  </tr>
-</table>
+## Quick start
 
----
-
-## 💬 Things You Can Ask Your AI
-
-Once connected, you can just talk to your assistant in plain English:
-
-- *"Run `ship_readiness_check` on my app and fix anything that fails."*
-- *"Test my login form, wait for the dashboard to load, and show me if any JS or Rust errors happened."*
-- *"Check how the settings page looks on small, medium, and large windows in both light and dark mode."*
-- *"Pretend `/api/sync` returns a 500 error after a 2-second delay and verify my error banner shows up."*
-- *"Reload the app and give me a clean summary of any Rust or TypeScript build errors."*
-- *"Look at the note I just pinned with `Ctrl+Alt+Shift+Click` and fix that button's alignment."*
-- *"Record my next few clicks and turn them into a repeatable test script and Markdown walkthrough."*
-- *"Check my `tauri.conf.json` and capabilities files for missing security settings or overly broad permissions."*
-
----
-
-## 🏗️ How It Works
-
-No Selenium, Playwright, or extra browser drivers needed. It connects directly to your running Tauri app over a fast local connection (port `9223`):
-
-```mermaid
-flowchart LR
-    AI["Your AI Assistant<br/>(Claude, Cursor, Windsurf, ...)"] <-->|MCP| Server["tauri-ai-devtools-mcp<br/>(Node.js Server)"]
-    Server <-->|Local WebSocket :9223| Plugin["Rust Bridge Plugin<br/>(Debug Builds Only)"]
-    Plugin <--> App["Your Running Tauri App<br/>(Window + WebView + Rust Core)"]
-```
-
-- **Safe by default:** The Rust plugin is only compiled into **debug builds** (`#[cfg(debug_assertions)]`), so it never ships inside your production app.
-- **Multi-window & multi-app aware:** Works smoothly even if you have several windows or multiple git worktrees running at the same time.
-- **Browser-origin protection:** Rejects unexpected browser-originated WebSocket connections out of the box.
-
----
-
-## 🚀 Quick Start
-
-### 1. Clone & Build the Server
-
-You'll need **Node.js 20+** and **Rust 1.90+**.
+### 1. Build the MCP server
 
 ```bash
 git clone https://github.com/amafjarkasi/tauri-ai-devtools-mcp.git
@@ -128,9 +46,7 @@ npm install
 npm run build
 ```
 
-### 2. Connect Your AI Assistant
-
-Add this to your editor or assistant's MCP config file (for example, Claude Code, Cursor, or Windsurf):
+### 2. Add it to your MCP client
 
 ```json
 {
@@ -143,18 +59,16 @@ Add this to your editor or assistant's MCP config file (for example, Claude Code
 }
 ```
 
-> **Tip:** Add `"--slim"` to `args` if you want a smaller starting tool list — the AI can turn extra groups on whenever it needs them.
+### 3. Add the debug plugin to your Tauri app
 
-### 3. Add the Companion Plugin to Your Tauri App (Debug Only)
-
-In your app's `src-tauri/Cargo.toml`:
+In `src-tauri/Cargo.toml`:
 
 ```toml
 [target.'cfg(debug_assertions)'.dependencies]
 tauri-plugin-mcp-bridge = { git = "https://github.com/amafjarkasi/tauri-ai-devtools-mcp.git", features = ["log-bridge", "tracing-bridge"] }
 ```
 
-In your app's `src-tauri/src/lib.rs`:
+In `src-tauri/src/lib.rs`:
 
 ```rust
 let mut builder = tauri::Builder::default();
@@ -163,97 +77,105 @@ let mut builder = tauri::Builder::default();
 {
     builder = builder.plugin(
         tauri_plugin_mcp_bridge::Builder::new()
-            .bind_address("127.0.0.1") // localhost only
+            .bind_address("127.0.0.1")
             .capture_panics(true)
             .build(),
     );
 }
 ```
 
-Restart your AI assistant, run `tauri dev`, and ask: **"Connect to my running Tauri app and take a screenshot."** 🎉
+Because it sits behind `#[cfg(debug_assertions)]`, the plugin is excluded from release builds.
 
----
+## CLI flags
 
-## 🛡️ Safety & Speed Flags
+Pass flags in the MCP config `args` array, or set the corresponding environment variable:
 
-Add any of these to `args` (or set the matching environment variable):
-
-| Flag | Environment Variable | What It Does |
+| Flag | Env var | Behavior |
 |---|---|---|
-| `--slim` | `TAURI_MCP_SLIM=1` | Starts with only core tools to save context tokens. Extra tool groups activate on demand via `search_tools`. |
-| `--read-only` | `TAURI_MCP_READ_ONLY=1` | Prevents the AI from clicking, editing storage, or changing app state — great for safe inspection. |
-| `--no-js-eval` | `TAURI_MCP_NO_JS_EVAL=1` | Disables running custom JavaScript (`webview_execute_js`). |
+| `--slim` | `TAURI_MCP_SLIM=1` | Start with only the `core` toolset. Activate other groups on demand with `search_tools`. |
+| `--read-only` | `TAURI_MCP_READ_ONLY=1` | Reject tools where `readOnlyHint` is `false`. |
+| `--no-js-eval` | `TAURI_MCP_NO_JS_EVAL=1` | Disable `webview_execute_js`. |
 
----
+## Examples
 
-## 🧰 Full Tool Reference
+Once your app is running with `tauri dev`, you can ask your assistant to:
+
+- Connect to the running app, take a screenshot, and list any JS or Rust errors.
+- Fill out the login form, submit it, wait for `/dashboard`, and check the snapshot diff.
+- Mock `/api/sync` with a 500 response and 2s delay to verify the error state.
+- Resize the window across mobile/tablet/desktop in light and dark mode and report horizontal overflow.
+- Audit `src-tauri/tauri.conf.json` and `src-tauri/capabilities/*.json` for missing `core:` prefixes, CSP gaps, or deprecated plugins.
+- Run a before/after `ship_readiness_check` and generate a Markdown walkthrough of a recorded flow.
+
+## Tools
 
 <details>
-<summary><strong>UI Automation, Logs & Windows (13 core tools)</strong></summary>
+<summary>Core UI, window, and log tools</summary>
 
-| Tool | Plain-English Summary |
+| Tool | Purpose |
 |---|---|
-| `driver_session` | Start, stop, or check the connection to one or more running Tauri apps |
-| `webview_screenshot` | Capture a screenshot (PNG/JPEG, optional resize & file save) |
-| `webview_dom_snapshot` | Get a clean map of page structure or interactive elements (supports `diff`, `interactiveOnly`, `maxDepth`) |
-| `webview_find_element` | Locate elements by CSS, XPath, text, or ref ID with position, visibility, and styles |
-| `webview_interact` | Click, double-click, right-click, hover, scroll, swipe, focus, fill forms, pick dropdowns, toggle checkboxes, drag & drop |
-| `webview_keyboard` | Type text or press keys/shortcuts (`Enter`, `Escape`, `Control+A`, etc.) |
-| `webview_wait_for` | Wait until an element appears/disappears, text shows up, URL changes, network settles, or DOM updates |
-| `webview_execute_js` | Run custom JavaScript inside the app window (optional timeout) |
-| `webview_select_element` | Turn on a visual picker so you can click an element to show the AI its details |
-| `webview_get_pointed_element` | Read the element you last `Alt+Shift+Click`ed |
-| `manage_window` | List, inspect, resize, move, focus, show/hide, minimize/maximize, fullscreen, always-on-top, theme, zoom, create window, list monitors |
-| `read_logs` | Read `console` (JS), `rust` (backend/panics), `all` (both), `android`, `ios`, or OS `system` logs |
-| `search_tools` | Search tools by keyword or turn on extra tool groups in `--slim` mode |
+| `driver_session` | Connect, disconnect, or check status for one or more running apps (CWD-aware). |
+| `webview_screenshot` | Capture viewport screenshot (PNG/JPEG, optional resize or save to disk). |
+| `webview_dom_snapshot` | Accessibility or structure YAML snapshot (`diff`, `interactiveOnly`, `maxDepth`). |
+| `webview_find_element` | Query elements by CSS, XPath, text, or ref ID with bounds and computed styles. |
+| `webview_interact` | `click`, `double-click`, `right-click`, `hover`, `scroll`, `swipe`, `focus`, `fill_form`, `select_option`, `check`, `uncheck`, `drag_and_drop`. |
+| `webview_keyboard` | Type text or dispatch key events with modifiers. |
+| `webview_wait_for` | Wait for `selector`, `text`, `gone`, `url`, `network-idle`, `dom-mutation`, or `ipc-event`. |
+| `webview_execute_js` | Evaluate JS inside the webview with optional timeout. |
+| `webview_select_element` | Activate the interactive element picker and return metadata + screenshot. |
+| `webview_get_pointed_element` | Fetch metadata for the element last `Alt+Shift+Click`ed. |
+| `manage_window` | `list`, `info`, `resize`, `move`, `focus`, `show`, `hide`, `close`, `minimize`, `unminimize`, `maximize`, `unmaximize`, `fullscreen`, `exit_fullscreen`, `always_on_top`, `not_always_on_top`, `set_theme`, `set_zoom`, `create`, `monitors`. |
+| `read_logs` | Read `console`, `rust`, `all` (merged JS + Rust), `android`, `ios`, or `system` logs. |
+| `search_tools` | Search tools by keyword or enable toolsets in `--slim` mode. |
+| `list_devices` | List Android devices/emulators and booted iOS simulators. |
+| `get_setup_instructions` | Return plugin setup steps. |
 
 </details>
 
 <details>
-<summary><strong>App Control, Backend & Native OS Tools</strong></summary>
+<summary>IPC, lifecycle, storage, and native tools</summary>
 
-| Tool | Plain-English Summary |
+| Tool | Purpose |
 |---|---|
-| `app_control` | Navigate, back/forward, reload/hard-reload, clear browsing data, open/close DevTools, restart/exit, and start/stop/tail `tauri dev` |
-| `ipc_execute_command` | Call any Tauri backend command directly |
-| `ipc_monitor` / `ipc_get_captured` | Record, clear, and view IPC traffic plus latency stats (requires `withGlobalTauri: true` for JS-side capture) |
-| `ipc_emit_event` / `ipc_get_backend_state` | Send custom Tauri events and inspect app/bridge status & live counts |
-| `network_monitor` | Capture, filter, and inspect `fetch()`, `XHR`, and `WebSocket` calls (including errors & trace IDs) |
-| `inspect_storage` | View/edit `localStorage`, `sessionStorage`, and cookies; inspect app directories & runtime config |
-| `app_debug_hook` | Discover and call custom helper hooks registered on the frontend (`window.__MCP_BRIDGE__`) or Rust backend |
-| `native_mock_and_trigger` | Queue mock answers for OS file/alert dialogs, trigger deep links/menu/tray events, and read/write the clipboard |
-| `list_devices` | List connected Android emulators/devices and booted iOS simulators |
-| `get_setup_instructions` | Step-by-step guided plugin setup instructions |
+| `app_control` | `navigate`, `back`, `forward`, `reload`, `hard_reload`, `clear_browsing_data`, `devtools_open/close/status`, `restart`, `exit`, `launch_dev`, `stop_dev`, `dev_status`, `dev_logs`. |
+| `ipc_execute_command` | Invoke a Tauri command via `window.__TAURI_INTERNALS__.invoke`. |
+| `ipc_monitor` / `ipc_get_captured` | Start, stop, clear, view stats, or read captured IPC calls (JS-side capture requires `withGlobalTauri: true`). |
+| `ipc_emit_event` | Emit a custom Tauri event. |
+| `ipc_get_backend_state` | App metadata, Tauri version, OS, CWD, and live bridge counts. |
+| `network_monitor` | Capture, filter, and clear `fetch`, `XHR`, and `WebSocket` traffic. |
+| `inspect_storage` | Read/write `local_storage`, `session_storage`, and `cookies`, or inspect `app_paths` and `runtime_config`. |
+| `app_debug_hook` | List and invoke custom hooks on JS (`window.__MCP_BRIDGE__`) or Rust (`Builder::register_debug_hook`). |
+| `native_mock_and_trigger` | Queue dialog mocks (`open`, `save`, `ask`, `confirm`, `message`), trigger `deep_link`, `menu_event`, `tray_event`, `single_instance`, `global_shortcut`, `updater_mock`, and read/write the clipboard. |
 
 </details>
 
 <details>
-<summary><strong>Smart Debugging, Recording & One-Call Workflows</strong></summary>
+<summary>Diagnostics, recording, and composite workflows</summary>
 
-| Tool | Plain-English Summary |
+| Tool | Purpose |
 |---|---|
-| `capture_debug_bundle` | Grab backend state, IPC stats, perf metrics, failed network calls, JS + Rust logs, page snapshot, and screenshot in **one call** |
-| `composite_workflow` | One-call recipes: `act_and_verify`, `repro_and_diagnose`, `responsive_audit`, `edit_reload_verify`, `leak_check`, `ship_readiness_check` |
-| `advanced_debug` | Trace IDs (`traceparent`), human/agent context comments (`Ctrl+Alt+Shift+Click`), interaction recorder & CLI/Vitest export, network stubs, frozen clock, state snapshots, native OS accessibility tree, selector healing |
-| `dev_lab` | Floating in-app HUD, crash black-box recorder, overflow heatmap, chaos clicker, responsive matrix, IPC drift check, live CSS variable scratchpad, design-overlay ghosting, multi-app sync, Markdown walkthroughs, action batching, compiler error parser |
-| `session_recorder` | 3-layer recording: `keyframes` (HTML storyboard), `dom_replay` (mutation stream), `video` (`.webm` clip + `ffmpeg` check) |
-| `dev_accelerator` | Baseline screenshot diffing, real `<input type="file">` uploads, native drag-drop simulation, duplicate log collapsing, store fixture seeding, flight-trace export, PR proof packets |
-| `diagnostics_extra` | Security/capability audit, JS stack frame parsing, HAR 1.2 export/replay, Rust stall watchdog telemetry, sidecar log forwarding, PNG diffing |
-| `manage_tasks` | Track and cancel long-running background tasks (`io.modelcontextprotocol/tasks`) |
+| `capture_debug_bundle` | Single call returning backend state, IPC stats, perf metrics, failed network calls, JS + Rust logs, snapshot, and screenshot. |
+| `composite_workflow` | `act_and_verify`, `repro_and_diagnose`, `responsive_audit`, `edit_reload_verify`, `leak_check`, `ship_readiness_check`. |
+| `advanced_debug` | `trace`, `comments`, `recorder` (CLI/Vitest export), `network_mock`, `clock`, `state_snapshot`, `native_a11y`, `heal_selector`. |
+| `dev_lab` | `hud`, `black_box`, `heatmap`, `chaos_monkey`, `responsive_audit`, `ipc_contract_check`, `css_scratchpad`, `ghost_overlay`, `multi_sync`, `walkthrough`, `batch_actions`, `parse_dev_errors`. |
+| `session_recorder` | `keyframes` (HTML storyboard), `dom_replay` (mutation stream), `video` (`.webm` via `MediaRecorder` + `check_ffmpeg`). |
+| `dev_accelerator` | `screenshot_save_baseline`, `screenshot_diff`, `file_upload`, `drag_drop_files`, `dedup_logs`, `seed_store`, `export_flight_trace`, `pr_proof_packet`. |
+| `diagnostics_extra` | `tauri_doctor`, `hanging_ipc`, `channel_stats`, `updater_check`, `classify_network_errors`, `sql_audit`, `validate_capabilities`, `resolve_stack_trace`, `har_export`, `har_replay`, `telemetry`, `record_sidecar_log`, `pixel_diff_png`. |
+| `manage_tasks` | List, inspect, cancel, or start async MCP tasks (`capture_debug_bundle`). |
 
 </details>
 
-<details>
-<summary><strong>Optional Rust Cargo Features & Custom Hooks</strong></summary>
+## Custom hooks
 
-- `log-bridge` — forwards standard Rust `log` crate messages into `read_logs(source: "rust")`.
-- `tracing-bridge` — forwards `tracing` events (and optional `trace_id`) into `read_logs(source: "rust")`.
+Optional Rust Cargo features on `tauri-plugin-mcp-bridge`:
+
+- `log-bridge` — forwards `log` crate records into `RustLogBuffer`.
+- `tracing-bridge` — forwards `tracing` events (and optional `trace_id`) into `RustLogBuffer`.
 - `devtools` — enables programmatic DevTools toggling outside debug builds.
 
-Register custom Rust or frontend helper hooks so your AI can trigger app-specific shortcuts safely:
+Register custom hooks on either side to avoid brittle eval snippets:
 
 ```rust
-// Rust backend hook
 tauri_plugin_mcp_bridge::Builder::new()
     .register_debug_hook("health", "Return quick backend status", |_args| {
         Ok(serde_json::json!({ "status": "ok" }))
@@ -262,45 +184,39 @@ tauri_plugin_mcp_bridge::Builder::new()
 ```
 
 ```ts
-// Frontend hook
-window.__MCP_BRIDGE__?.register('seedDemoData', async (count = 10) => {
+window.__MCP_BRIDGE__?.register('seedDemo', async (count = 10) => {
   return { seeded: count };
 }, 'Populate the UI with sample records');
 ```
 
-</details>
+## MCP resources
 
----
+Exposed for hosts that support `resources/list` and `resources/subscribe`:
 
-## 🔌 Built-In Live MCP Resources
-
-Hosts that support MCP Resources can read or subscribe to live updates:
-
-- `tauri://app/logs/rust` · `tauri://app/logs/console`
+- `tauri://app/logs/rust`
+- `tauri://app/logs/console`
 - `tauri://app/snapshot/accessibility`
-- `tauri://app/ipc/stats` · `tauri://app/ipc/captured`
-- `tauri://app/perf/metrics` · `tauri://app/config/runtime`
-- `ui://tauri-mcp/dashboard` *(interactive inline MCP Apps dashboard widget)*
+- `tauri://app/ipc/stats`
+- `tauri://app/ipc/captured`
+- `tauri://app/perf/metrics`
+- `tauri://app/config/runtime`
+- `ui://tauri-mcp/dashboard`
 
-Large tool outputs (over 30,000 characters) are automatically saved to `tauri://output/{id}` and linked via `resource_link` so your AI's context stays clean and fast.
+Outputs over 30 KB are stored at `tauri://output/{id}` and returned as a `resource_link`.
 
----
-
-## 🧪 Development & Tests
+## Development
 
 ```bash
-# Build & test the MCP server (TypeScript)
 cd packages/mcp-server
 npm run build
 npm run test:unit
 
-# Test the Rust bridge plugin
 cd ../tauri-plugin-mcp-bridge
 cargo test --lib
 ```
 
-## 📄 License
+## License
 
-MIT © Original project by [`hypothesi`](https://github.com/hypothesi/mcp-server-tauri); extended in **tauri-ai-devtools-mcp**.
+MIT. Original project by [hypothesi](https://github.com/hypothesi/mcp-server-tauri).
 
-TAURI® is a registered trademark of The Tauri Programme within the Commons Conservancy. This project is independent and not affiliated with or endorsed by The Tauri Programme.
+TAURI is a registered trademark of The Tauri Programme within the Commons Conservancy. This project is not affiliated with or endorsed by The Tauri Programme.
