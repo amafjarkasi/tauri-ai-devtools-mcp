@@ -37,7 +37,7 @@ jobs:
       - name: Build documentation
         run: npm run docs:build
         env:
-          VITEPRESS_BASE: /mcp-server-tauri/
+          VITEPRESS_BASE: /tauri-ai-devtools-mcp/
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
