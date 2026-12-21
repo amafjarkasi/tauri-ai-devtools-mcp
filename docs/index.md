@@ -93,36 +93,60 @@ async function copyInstall() {
       <p>Every capability folds into 12 compact <code>tauri_*</code> tools so long agent sessions stay fast and predictable.</p>
     </div>
     <div class="td-grid">
-      <div class="td-item">
-        <div class="td-item-head"><code>tauri_inspect</code> <span>/</span> <code>tauri_ui</code></div>
+      <a class="td-item" :href="withBase('/api/ui-automation')">
+        <div class="td-item-head">
+          <div class="td-item-tags"><code>tauri_inspect</code> <span>/</span> <code>tauri_ui</code></div>
+          <span class="td-item-idx">01</span>
+        </div>
         <h3>DOM, visuals &amp; interactions</h3>
         <p>Compact <code>interactiveOnly</code> snapshots with diffs, click/fill/drag/select, file uploads, element picker, and <code>a11y_audit</code>.</p>
-      </div>
-      <div class="td-item">
-        <div class="td-item-head"><code>tauri_logs</code> <span>/</span> <code>tauri_ipc</code></div>
+        <span class="td-item-link">UI automation docs →</span>
+      </a>
+      <a class="td-item" :href="withBase('/api/ipc-plugin')">
+        <div class="td-item-head">
+          <div class="td-item-tags"><code>tauri_logs</code> <span>/</span> <code>tauri_ipc</code></div>
+          <span class="td-item-idx">02</span>
+        </div>
         <h3>Rust backend &amp; IPC tracing</h3>
         <p>In-memory Rust log buffer, panic hook, stall watchdog, latency stats, hanging-call tracking, <code>Channel</code> counters, and <code>log</code>/<code>tracing</code> adapters.</p>
-      </div>
-      <div class="td-item">
-        <div class="td-item-head"><code>tauri_window</code> <span>/</span> <code>tauri_native</code></div>
+        <span class="td-item-link">IPC &amp; plugin docs →</span>
+      </a>
+      <a class="td-item" :href="withBase('/api/mobile-development')">
+        <div class="td-item-head">
+          <div class="td-item-tags"><code>tauri_window</code> <span>/</span> <code>tauri_native</code></div>
+          <span class="td-item-idx">03</span>
+        </div>
         <h3>Window, app &amp; OS control</h3>
         <p>Resize, move, theme, zoom, monitors, reload, DevTools toggle, managed <code>tauri dev</code>, dialog mocks, deep links, shortcuts, and <code>adb</code> actions.</p>
-      </div>
-      <div class="td-item">
-        <div class="td-item-head"><code>tauri_network</code> <span>/</span> <code>tauri_state</code></div>
+        <span class="td-item-link">Native &amp; mobile docs →</span>
+      </a>
+      <a class="td-item" :href="withBase('/api/network-state-native')">
+        <div class="td-item-head">
+          <div class="td-item-tags"><code>tauri_network</code> <span>/</span> <code>tauri_state</code></div>
+          <span class="td-item-idx">04</span>
+        </div>
         <h3>Mocks, HAR &amp; deterministic state</h3>
         <p>Intercept <code>fetch</code>/XHR/WS, classify CORS and CSP blocks, export/replay HAR 1.2, freeze <code>Date.now()</code>, and snapshot storage.</p>
-      </div>
-      <div class="td-item">
-        <div class="td-item-head"><code>tauri_record</code></div>
+        <span class="td-item-link">Network &amp; state docs →</span>
+      </a>
+      <a class="td-item" :href="withBase('/api/recording-diagnostics')">
+        <div class="td-item-head">
+          <div class="td-item-tags"><code>tauri_record</code></div>
+          <span class="td-item-idx">05</span>
+        </div>
         <h3>3-layer session recording</h3>
         <p>Capture timestamped keyframe storyboards, searchable DOM mutation replay streams, and WebView <code>.webm</code> clips for PR proof.</p>
-      </div>
-      <div class="td-item">
-        <div class="td-item-head"><code>tauri_diagnose</code></div>
+        <span class="td-item-link">Recording docs →</span>
+      </a>
+      <a class="td-item" :href="withBase('/guides/features')">
+        <div class="td-item-head">
+          <div class="td-item-tags"><code>tauri_diagnose</code></div>
+          <span class="td-item-idx">06</span>
+        </div>
         <h3>Audits &amp; composite workflows</h3>
         <p>One-call <code>act_and_verify</code>, <code>ship_readiness_check</code>, <code>doctor</code>, capability checks, PNG pixel diffs, <code>bundle_audit</code>, and inline <code>Ctrl+Alt+Shift+Click</code> notes.</p>
-      </div>
+        <span class="td-item-link">All features →</span>
+      </a>
     </div>
   </section>
 
