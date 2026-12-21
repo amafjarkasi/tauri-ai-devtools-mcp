@@ -1,6 +1,12 @@
 /**
- * Webview interaction script - handles click, double-click, long-press, scroll, swipe, hover, and right-click actions
+ * Webview interaction script. Handles the full interaction action set:
+ * pointer (click, double-click, long-press, hover, right-click), scroll/swipe,
+ * text input (type, clear, submit, press_key), form controls (focus,
+ * select_option, check, uncheck, fill_form), and drag_and_drop.
+ *
  * This script is injected into the webview and executed with parameters.
+ * Selector-based interactions scroll the target into view and surface a soft
+ * actionability note (hidden / disabled / no rendered size) in the result.
  *
  * @param {Object} params
  * @param {string} params.action - The action to perform
@@ -9,9 +15,13 @@
  * @param {number|null} params.nth - Zero-based index to pick one of several matching elements
  * @param {number|null} params.x - X coordinate
  * @param {number|null} params.y - Y coordinate
- * @param {number} params.duration - Duration for long-press
+ * @param {number} params.duration - Duration for long-press or swipe
  * @param {number} params.scrollX - Horizontal scroll amount
  * @param {number} params.scrollY - Vertical scroll amount
+ * @param {string|null} params.value - Option value/label (select_option), text to type (type), or key to press (press_key)
+ * @param {string[]|null} params.modifiers - Modifier keys for click (Shift/Control/Alt/Meta)
+ * @param {string|null} params.targetSelector - Drop target selector (drag_and_drop)
+ * @param {Array|null} params.fields - {selector, value} entries for fill_form
  */
 (function(params) {
    const { action, selector, strategy, nth, x, y, duration, scrollX, scrollY, value, targetSelector, fields, modifiers } = params;
@@ -81,6 +91,24 @@
       return el;
    }
 
+   // A soft, non-blocking actionability note appended to the result message so
+   // the caller knows when an element is hidden, disabled, or has no box —
+   // without failing the interaction (coordinate-based clicks are still valid).
+   function actionabilityNote(el) {
+      if (!el) return ' (no element at the given coordinates)';
+      if (isActionable(el)) return '';
+      if (el.disabled) return ' (warning: element is disabled)';
+      var rect = el.getBoundingClientRect();
+      var style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') {
+         return ' (warning: element is hidden)';
+      }
+      if (rect.width === 0 && rect.height === 0 && !el.isContentEditable) {
+         return ' (warning: element has no rendered size)';
+      }
+      return '';
+   }
+
    let element = null;
    let targetX, targetY;
 
@@ -108,7 +136,7 @@
       if (value === null || value === undefined) {
          throw new Error('type action requires a value (the text to type)');
       }
-      var typeEl = resolveElement(selector);
+      var typeEl = prepareElement(resolveElement(selector));
       typeEl.focus();
       if (typeEl.isContentEditable) {
          typeEl.textContent = String(value);
@@ -116,35 +144,37 @@
       } else {
          setNativeValue(typeEl, String(value));
       }
-      return 'Typed "' + value + '" into ' + selector + matchHint();
+      return 'Typed "' + value + '" into ' + selector + matchHint() + actionabilityNote(typeEl);
    }
 
    // For clear action: empty an input/textarea/contenteditable's value.
    if (action === 'clear') {
       if (!selector) throw new Error('clear action requires a selector');
-      var clearEl = resolveElement(selector);
+      var clearEl = prepareElement(resolveElement(selector));
       clearEl.focus();
       if (clearEl.isContentEditable) {
          clearEl.textContent = '';
       } else {
          setNativeValue(clearEl, '');
       }
-      return 'Cleared ' + selector + matchHint();
+      return 'Cleared ' + selector + matchHint() + actionabilityNote(clearEl);
    }
 
    // For submit action: press Enter in the element (submits a form or confirms
    // an input). Falls back to clicking the element if it is a submit button.
    if (action === 'submit') {
       if (!selector) throw new Error('submit action requires a selector');
-      var submitEl = resolveElement(selector);
+      var submitEl = prepareElement(resolveElement(selector));
       if (submitEl.tagName === 'BUTTON' || submitEl.type === 'submit') {
          submitEl.click();
-         return 'Submitted via ' + selector + matchHint();
+         return 'Submitted via ' + selector + matchHint() + actionabilityNote(submitEl);
       }
       submitEl.focus();
-      submitEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
-      submitEl.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
-      return 'Submitted ' + selector + matchHint();
+      var enterInit = { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true };
+      submitEl.dispatchEvent(new KeyboardEvent('keydown', enterInit));
+      submitEl.dispatchEvent(new KeyboardEvent('keypress', enterInit));
+      submitEl.dispatchEvent(new KeyboardEvent('keyup', enterInit));
+      return 'Submitted ' + selector + matchHint() + actionabilityNote(submitEl);
    }
 
    // For press_key action: focus the element and press a specific key
@@ -152,13 +182,13 @@
    if (action === 'press_key') {
       if (!selector) throw new Error('press_key action requires a selector');
       if (!value) throw new Error('press_key action requires a value (the key to press)');
-      var keyEl = resolveElement(selector);
+      var keyEl = prepareElement(resolveElement(selector));
       keyEl.focus();
       var keyInit = { key: value, code: value, bubbles: true, cancelable: true };
       keyEl.dispatchEvent(new KeyboardEvent('keydown', keyInit));
       keyEl.dispatchEvent(new KeyboardEvent('keypress', keyInit));
       keyEl.dispatchEvent(new KeyboardEvent('keyup', keyInit));
-      return 'Pressed "' + value + '" on ' + selector + matchHint();
+      return 'Pressed "' + value + '" on ' + selector + matchHint() + actionabilityNote(keyEl);
    }
 
    // For fill_form action, selector is optional (each field carries its own selector)
@@ -167,9 +197,12 @@
          throw new Error('fill_form action requires a non-empty fields array');
       }
       var filled = [];
+      var fillWarnings = [];
       for (var fi = 0; fi < fields.length; fi++) {
          var f = fields[fi];
-         var fEl = resolveElement(f.selector);
+         var fEl = prepareElement(resolveElement(f.selector));
+         var note = actionabilityNote(fEl);
+         if (note) fillWarnings.push(f.selector + note.trim());
          if (fEl.tagName === 'SELECT') {
             var opt = Array.from(fEl.options).find(function(o) { return o.value === f.value || o.text === f.value; });
             if (!opt) throw new Error('Option "' + f.value + '" not found in ' + f.selector);
@@ -187,7 +220,9 @@
          }
          filled.push(f.selector);
       }
-      return 'Filled ' + filled.length + ' field(s): ' + filled.join(', ');
+      var fillMsg = 'Filled ' + filled.length + ' field(s): ' + filled.join(', ');
+      if (fillWarnings.length) fillMsg += ' | ' + fillWarnings.join('; ');
+      return fillMsg;
    }
 
    // For scroll action, we don't necessarily need a selector or coordinates
@@ -249,7 +284,7 @@
          element.dispatchEvent(new MouseEvent('click', downOpts));
       }
       var modLabel = Array.isArray(modifiers) && modifiers.length ? ' with ' + modifiers.join('+') : '';
-      return `Clicked at (${targetX}, ${targetY})${modLabel}` + matchHint();
+      return `Clicked at (${targetX}, ${targetY})${modLabel}` + matchHint() + actionabilityNote(element);
    }
 
    if (action === 'double-click') {
@@ -262,7 +297,7 @@
          element.dispatchEvent(new MouseEvent('click', eventOptions));
          element.dispatchEvent(new MouseEvent('dblclick', eventOptions));
       }
-      return `Double-clicked at (${targetX}, ${targetY})` + matchHint();
+      return `Double-clicked at (${targetX}, ${targetY})` + matchHint() + actionabilityNote(element);
    }
 
    if (action === 'long-press') {
@@ -272,7 +307,7 @@
             element.dispatchEvent(new MouseEvent('mouseup', eventOptions));
          }, duration);
       }
-      return `Long-pressed at (${targetX}, ${targetY}) for ${duration}ms` + matchHint();
+      return `Long-pressed at (${targetX}, ${targetY}) for ${duration}ms` + matchHint() + actionabilityNote(element);
    }
 
    if (action === 'hover') {
@@ -284,7 +319,7 @@
          element.dispatchEvent(new PointerEvent('pointermove', pointerOptions));
          element.dispatchEvent(new MouseEvent('mousemove', eventOptions));
       }
-      return `Hovered at (${targetX}, ${targetY})` + matchHint();
+      return `Hovered at (${targetX}, ${targetY})` + matchHint() + actionabilityNote(element);
    }
 
    if (action === 'right-click') {
@@ -293,7 +328,7 @@
          element.dispatchEvent(new MouseEvent('mouseup', rightButtonOptions));
          element.dispatchEvent(new MouseEvent('contextmenu', rightButtonOptions));
       }
-      return `Right-clicked at (${targetX}, ${targetY})` + matchHint();
+      return `Right-clicked at (${targetX}, ${targetY})` + matchHint() + actionabilityNote(element);
    }
 
    if (action === 'scroll') {
@@ -337,7 +372,7 @@
 
    if (action === 'drag_and_drop') {
       if (!element) throw new Error('drag_and_drop requires a source selector or coordinates');
-      var dropEl = targetSelector ? resolveElement(targetSelector) : null;
+      var dropEl = targetSelector ? prepareElement(resolveElement(targetSelector)) : null;
       var dropRect = dropEl ? dropEl.getBoundingClientRect() : null;
       var dt = typeof DataTransfer === 'function' ? new DataTransfer() : undefined;
       var dragInit = { bubbles: true, cancelable: true, view: window, clientX: targetX, clientY: targetY, dataTransfer: dt };
@@ -360,7 +395,7 @@
          dropEl.dispatchEvent(new MouseEvent('mouseup', dropInit));
       }
       element.dispatchEvent(new DragEvent('dragend', dropInit));
-      return 'Dragged ' + (selector || '(' + targetX + ',' + targetY + ')') + ' to ' + (targetSelector || '(' + dropInit.clientX + ',' + dropInit.clientY + ')');
+      return 'Dragged ' + (selector || '(' + targetX + ',' + targetY + ')') + ' to ' + (targetSelector || '(' + dropInit.clientX + ',' + dropInit.clientY + ')') + actionabilityNote(element);
    }
 
    throw new Error(`Unknown action: ${action}`);
