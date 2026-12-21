@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { TOOL_MAP, type ToolResult, type ToolAnnotations } from './tools-registry.js';
 import { projectJsonFields } from './toon.js';
+import { runBundleAudit, runA11yAudit, runMobileBridge } from './driver/final-additions.js';
 
 export interface ConsolidatedToolDef {
    name: string;
@@ -66,13 +67,14 @@ export const CONSOLIDATED_TOOLS: ConsolidatedToolDef[] = [
    ),
    makeTool(
       'tauri_inspect',
-      'Inspect DOM and visuals. ops: find, snapshot, screenshot, select, pointed.',
+      'Inspect DOM, visuals, and accessibility. ops: find, snapshot, screenshot, select, pointed, a11y_audit.',
       {
          find: { tool: 'webview_find_element' },
          snapshot: { tool: 'webview_dom_snapshot' },
          screenshot: { tool: 'webview_screenshot' },
          select: { tool: 'webview_select_element' },
          pointed: { tool: 'webview_get_pointed_element' },
+         a11y_audit: { tool: '__a11y_audit__' },
       },
       { title: 'Tauri DOM & Visual Inspector', readOnlyHint: true, openWorldHint: false },
       'snapshot'
@@ -143,10 +145,11 @@ export const CONSOLIDATED_TOOLS: ConsolidatedToolDef[] = [
    ),
    makeTool(
       'tauri_native',
-      'Mock dialogs, trigger deep links/menu/tray/shortcut/single-instance/updater, clipboard, OS a11y. ops: control, a11y.',
+      'Mock dialogs, trigger deep links/menu/tray/shortcut/single-instance/updater, clipboard, OS a11y, mobile bridge. ops: control, a11y, mobile.',
       {
          control: { tool: 'native_mock_and_trigger' },
          a11y: { tool: 'advanced_debug', inject: { domain: 'native_a11y', action: 'tree' } },
+         mobile: { tool: '__mobile_bridge__' },
       },
       { title: 'Tauri Native OS Controls', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       'control'
@@ -173,6 +176,7 @@ export const CONSOLIDATED_TOOLS: ConsolidatedToolDef[] = [
          capabilities: { tool: 'diagnostics_extra', inject: { action: 'validate_capabilities' } },
          updater: { tool: 'diagnostics_extra', inject: { action: 'updater_check' } },
          sql: { tool: 'diagnostics_extra', inject: { action: 'sql_audit' } },
+         bundle_audit: { tool: '__bundle_audit__' },
          telemetry: { tool: 'diagnostics_extra', inject: { action: 'telemetry' } },
          diff_save: { tool: 'dev_accelerator', inject: { action: 'screenshot_save_baseline' } },
          diff_baseline: { tool: 'dev_accelerator', inject: { action: 'screenshot_diff' } },
@@ -203,6 +207,32 @@ export async function dispatchConsolidatedTool(
 
    if (!route) {
       throw new Error(`Unknown op "${op}" for ${def.name}. Available: ${Object.keys(def.routes).join(', ')}`);
+   }
+
+   if (route.tool === '__bundle_audit__') {
+      const p = parsed.params || {};
+
+      return await runBundleAudit(String(p.projectDir || process.cwd()));
+   }
+   if (route.tool === '__a11y_audit__') {
+      const p = parsed.params || {};
+
+      return await runA11yAudit(
+         typeof p.windowId === 'string' ? p.windowId : undefined,
+         typeof p.appIdentifier === 'string' || typeof p.appIdentifier === 'number' ? p.appIdentifier : undefined
+      );
+   }
+   if (route.tool === '__mobile_bridge__') {
+      const p = parsed.params || {};
+
+      if (guards.readOnly && (p.mobileAction === 'adb_clear_data' || p.mobileAction === 'adb_reverse')) {
+         throw new Error(`Mobile action "${String(p.mobileAction)}" is blocked in --read-only mode`);
+      }
+      return await runMobileBridge({
+         mobileAction: (p.mobileAction as 'adb_reverse' | 'adb_clear_data' | 'adb_devices' | 'ios_list') || 'adb_devices',
+         packageId: typeof p.packageId === 'string' ? p.packageId : undefined,
+         port: typeof p.port === 'number' ? p.port : 9223,
+      });
    }
 
    // Progressive schema retrieval (mcp-compressor pattern)

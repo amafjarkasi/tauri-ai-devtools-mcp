@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ensureSessionAndConnect } from './plugin-client.js';
 import { executeInWebview } from './webview-executor.js';
+import { generatePixelDiffPng } from './png-diff.js';
 
 export const DiagnosticsExtraSchema = z.object({
    action: z.enum([
@@ -440,11 +441,31 @@ export async function diagnosticsExtra(options: DiagnosticsExtraOptions): Promis
 
          const report = comparePngChunks(baseBuf, currBuf);
 
-         if (options.diffOutputPath) {
+         const pixelDiff = generatePixelDiffPng(baseBuf, currBuf);
+
+         if (options.diffOutputPath && pixelDiff) {
             const out = resolve(options.diffOutputPath);
 
-            await writeFile(out, JSON.stringify(report, null, 2), 'utf-8');
-            return JSON.stringify({ ...report, savedReport: out });
+            await writeFile(out, pixelDiff.diffPng);
+            return JSON.stringify({
+               ...report,
+               width: pixelDiff.width,
+               height: pixelDiff.height,
+               changedPixels: pixelDiff.changedPixels,
+               totalPixels: pixelDiff.totalPixels,
+               pixelDiffPercent: pixelDiff.diffPercent,
+               diffImagePath: out,
+            });
+         }
+         if (pixelDiff) {
+            return JSON.stringify({
+               ...report,
+               width: pixelDiff.width,
+               height: pixelDiff.height,
+               changedPixels: pixelDiff.changedPixels,
+               totalPixels: pixelDiff.totalPixels,
+               pixelDiffPercent: pixelDiff.diffPercent,
+            });
          }
          return JSON.stringify(report);
       }
