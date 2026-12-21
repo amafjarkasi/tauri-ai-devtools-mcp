@@ -26,6 +26,7 @@ import {
    createResourceLink,
 } from './resources-registry.js';
 import { globalTaskManager } from './tasks-manager.js';
+import { maybeEncodeJsonAsToon } from './toon.js';
 import { createMcpLogger } from './logger.js';
 import { closeBridgeSocketsForShutdown } from './driver/plugin-client.js';
 
@@ -51,6 +52,7 @@ export interface McpServerInfo {
    readOnly?: boolean;
    noJsEval?: boolean;
    legacyTools?: boolean;
+   outputFormat?: 'json' | 'toon';
 }
 
 export interface CliToolDefinition {
@@ -71,11 +73,14 @@ export function getCliToolDefinitions(): CliToolDefinition[] {
 
 function toolResultToContent(
    toolName: string,
-   result: ToolResult
+   result: ToolResult,
+   outputFormat: 'json' | 'toon' = 'json'
 ): Array<{ type: string; text?: string; data?: string; mimeType?: string; uri?: string; name?: string; description?: string }> {
-   const wrapLargeText = (text: string): Array<{
+   const wrapLargeText = (rawText: string): Array<{
       type: string; text?: string; uri?: string; name?: string; mimeType?: string; description?: string;
    }> => {
+      const text = outputFormat === 'toon' ? maybeEncodeJsonAsToon(rawText) : rawText;
+
       if (text.length > RESOURCE_LINK_THRESHOLD_CHARS) {
          const link = createResourceLink(`${toolName}-output`, text);
 
@@ -215,7 +220,7 @@ export function createMcpServer(info: McpServerInfo): Server {
                readOnly: info.readOnly,
             });
 
-            return { content: toolResultToContent(consolidated.name, output) };
+            return { content: toolResultToContent(consolidated.name, output, info.outputFormat) };
          }
 
          const tool = TOOL_MAP.get(request.params.name);
@@ -245,7 +250,7 @@ export function createMcpServer(info: McpServerInfo): Server {
          }
 
          const response: Record<string, unknown> = {
-            content: toolResultToContent(tool.name, output),
+            content: toolResultToContent(tool.name, output, info.outputFormat),
          };
 
          if (tool.outputSchema) {

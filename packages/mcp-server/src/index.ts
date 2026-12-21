@@ -23,6 +23,12 @@ async function main(): Promise<void> {
 
    const legacyTools = process.argv.includes('--legacy-tools') || process.env.TAURI_MCP_LEGACY_TOOLS === '1';
 
+   const formatArgIdx = process.argv.indexOf('--format');
+
+   const rawFormat = (formatArgIdx > -1 ? process.argv[formatArgIdx + 1] : process.env.TAURI_MCP_FORMAT) || 'json';
+
+   const outputFormat: 'json' | 'toon' = rawFormat.toLowerCase() === 'toon' ? 'toon' : 'json';
+
    await startStdioServer({
       name: 'mcp-server-tauri',
       version: VERSION,
@@ -30,6 +36,7 @@ async function main(): Promise<void> {
       readOnly,
       noJsEval,
       legacyTools,
+      outputFormat,
    });
 }
 

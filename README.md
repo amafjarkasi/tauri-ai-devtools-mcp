@@ -92,7 +92,9 @@ Pass flags in the MCP config `args` array, or set the corresponding environment 
 
 | Flag | Env var | Behavior |
 |---|---|---|
-| `--slim` | `TAURI_MCP_SLIM=1` | Start with only the `core` toolset. Activate other groups on demand with `search_tools`. |
+| `--format toon` | `TAURI_MCP_FORMAT=toon` | Compress JSON tool outputs into compact TOON format to reduce response tokens. |
+| `--legacy-tools` | `TAURI_MCP_LEGACY_TOOLS=1` | Expose all 33 flat legacy tools instead of the 12 consolidated `tauri_*` domain tools. |
+| `--slim` | `TAURI_MCP_SLIM=1` | Start with only the `core` toolset (when used with `--legacy-tools`). |
 | `--read-only` | `TAURI_MCP_READ_ONLY=1` | Reject tools where `readOnlyHint` is `false`. |
 | `--no-js-eval` | `TAURI_MCP_NO_JS_EVAL=1` | Disable `webview_execute_js`. |
 
@@ -109,8 +111,25 @@ Once your app is running with `tauri dev`, you can ask your assistant to:
 
 ## Tools
 
+By default, the server exposes **12 consolidated domain tools** (~1,737 tokens/turn instead of ~14,032 for the 33 flat tools). Every tool accepts `{ op, params }`, and all 33 legacy tool names still work transparently for backward compatibility.
+
+| Tool | Operations (`op`) |
+|---|---|
+| `tauri_session` | `connect`, `tasks`, `search`, `devices`, `setup` |
+| `tauri_window` | `window`, `app` |
+| `tauri_ui` | `interact`, `keyboard`, `wait`, `batch` |
+| `tauri_inspect` | `find`, `snapshot`, `screenshot`, `select`, `pointed` |
+| `tauri_eval` | `js`, `hook` |
+| `tauri_logs` | `read`, `dedup`, `stack`, `sidecar` |
+| `tauri_ipc` | `invoke`, `monitor`, `captured`, `emit`, `state`, `hanging`, `channels` |
+| `tauri_network` | `monitor`, `mock`, `har_export`, `har_replay`, `classify` |
+| `tauri_state` | `storage`, `snapshot`, `clock`, `seed`, `upload`, `drop` |
+| `tauri_native` | `control`, `a11y` |
+| `tauri_record` | `session`, `flow`, `walkthrough`, `trace_export` |
+| `tauri_diagnose` | `bundle`, `workflow`, `doctor`, `capabilities`, `updater`, `sql`, `telemetry`, `diff_save`, `diff_baseline`, `diff_png`, `pr_packet`, `lab`, `trace`, `comments`, `heal` |
+
 <details>
-<summary>Core UI, window, and log tools</summary>
+<summary>Legacy flat tool names (33 tools, also available via <code>--legacy-tools</code>)</summary>
 
 | Tool | Purpose |
 |---|---|
