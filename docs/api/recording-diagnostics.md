@@ -83,7 +83,7 @@ Bundles debugging context, runs composite multi-step workflows, performs static 
 | `updater` | `diagnostics_extra` | Check updater endpoint, pubkey, and signing configuration. |
 | `sql` | `diagnostics_extra` | Audit SQL plugin configuration and migration setup. |
 | `bundle_audit` | — | Inspect bundle config and asset sizes for release readiness. |
-| `telemetry` | `diagnostics_extra` | Read stall watchdog metrics, heap, DOM node count, and long tasks. |
+| `telemetry` | `diagnostics_extra` | Read stall watchdog metrics, heap, DOM node count, long tasks, and Web Vitals (LCP, CLS, INP, TTFB, FCP). |
 | `diff_save` | `dev_accelerator` | Save a named screenshot baseline for regression comparisons. |
 | `diff_baseline` | `dev_accelerator` | Compare current viewport against a saved baseline. |
 | `diff_png` | `diagnostics_extra` | Pure-Node (`node:zlib`) RGBA/RGB PNG pixel diff with red-highlighted output. |

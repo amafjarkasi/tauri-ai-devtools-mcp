@@ -1040,6 +1040,68 @@
       }
    }
 
+   // Web Vitals: the industry-standard UI performance metrics. Each observer is
+   // guarded so a webview missing one metric type still reports the others.
+   var webVitals = {
+      lcp: null,        // Largest Contentful Paint (ms)
+      cls: 0,           // Cumulative Layout Shift (score)
+      inp: null,        // Interaction to Next Paint (ms)
+      ttfb: null,       // Time to First Byte (ms)
+      fcp: null,        // First Contentful Paint (ms)
+   };
+
+   if (typeof window.PerformanceObserver === 'function') {
+      // Largest Contentful Paint — keep the latest (final) value.
+      try {
+         new PerformanceObserver(function(list) {
+            var entries = list.getEntries();
+            var last = entries[entries.length - 1];
+            if (last) webVitals.lcp = Math.round(last.startTime);
+         }).observe({ type: 'largest-contentful-paint', buffered: true });
+      } catch(e) { /* LCP not supported */ }
+
+      // Cumulative Layout Shift — accumulate the session score.
+      try {
+         new PerformanceObserver(function(list) {
+            list.getEntries().forEach(function(entry) {
+               if (!entry.hadRecentInput) webVitals.cls += entry.value;
+            });
+         }).observe({ type: 'layout-shift', buffered: true });
+      } catch(e) { /* CLS not supported */ }
+
+      // Interaction to Next Paint — track the worst interaction latency.
+      try {
+         new PerformanceObserver(function(list) {
+            list.getEntries().forEach(function(entry) {
+               if (webVitals.inp === null || entry.duration > webVitals.inp) {
+                  webVitals.inp = Math.round(entry.duration);
+               }
+            });
+         }).observe({ type: 'event', buffered: true, durationThreshold: 40 });
+      } catch(e) { /* INP not supported */ }
+
+      // Paint timing — First Contentful Paint from the paint timeline.
+      try {
+         new PerformanceObserver(function(list) {
+            list.getEntries().forEach(function(entry) {
+               if (entry.name === 'first-contentful-paint') {
+                  webVitals.fcp = Math.round(entry.startTime);
+               }
+            });
+         }).observe({ type: 'paint', buffered: true });
+      } catch(e) { /* paint not supported */ }
+   }
+
+   // Time to First Byte from the navigation timing entry (available after load).
+   try {
+      var navEntries = performance.getEntriesByType
+         ? performance.getEntriesByType('navigation')
+         : [];
+      if (navEntries.length > 0) {
+         webVitals.ttfb = Math.round(navEntries[0].responseStart);
+      }
+   } catch(e) { /* navigation timing not available */ }
+
    window.__MCP_GET_PERF_METRICS__ = function() {
       var mem = performance && performance.memory ? {
          usedJSHeapSize: performance.memory.usedJSHeapSize,
@@ -1059,6 +1121,13 @@
          networkErrors: networkEvents.filter(function(ev) {
             return !ev.ok || ev.error !== null;
          }).length,
+         webVitals: {
+            lcp: webVitals.lcp,
+            cls: Math.round(webVitals.cls * 1000) / 1000,
+            inp: webVitals.inp,
+            ttfb: webVitals.ttfb,
+            fcp: webVitals.fcp,
+         },
          timestamp: Date.now(),
       };
    };
