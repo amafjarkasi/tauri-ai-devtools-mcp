@@ -82,6 +82,9 @@ export const InteractSchema = WindowTargetSchema.extend({
       'Option value or label (for "select_option"), the text to type (for "type"), ' +
       'or the key to press (for "press_key", e.g. "Enter", "Tab", "ArrowDown")'
    ),
+   modifiers: z.array(z.enum([ 'Shift', 'Control', 'Alt', 'Meta' ])).optional().describe(
+      'Modifier keys held during a "click" (e.g. ["Shift"] for Shift+Click)'
+   ),
    targetSelector: z.string().optional().describe('Drop target selector (for "drag_and_drop")'),
    fields: z.array(z.object({
       selector: z.string(),
@@ -202,6 +205,7 @@ export async function interact(options: {
    toX?: number;
    toY?: number;
    value?: string;
+   modifiers?: string[];
    targetSelector?: string;
    fields?: Array<{ selector: string; value: string | boolean | number }>;
    windowId?: string;
@@ -209,7 +213,7 @@ export async function interact(options: {
 }): Promise<string> {
    const {
       action, selector, strategy, nth, x, y, duration, scrollX, scrollY,
-      fromX, fromY, toX, toY, value, targetSelector, fields, windowId, appIdentifier,
+      fromX, fromY, toX, toY, value, modifiers, targetSelector, fields, windowId, appIdentifier,
    } = options;
 
    // Handle swipe action separately since it has different logic
@@ -236,6 +240,7 @@ export async function interact(options: {
       scrollX: scrollX ?? 0,
       scrollY: scrollY ?? 0,
       value: value ?? null,
+      modifiers: modifiers ?? null,
       targetSelector: targetSelector ?? null,
       fields: fields ?? null,
    });

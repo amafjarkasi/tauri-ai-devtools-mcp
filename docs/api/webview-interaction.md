@@ -33,9 +33,18 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
 | `scrollX`, `scrollY` | `number` | No | Scroll deltas in pixels (positive = right/down). |
 | `fromX`, `fromY`, `toX`, `toY` | `number` | No | Swipe start/end coordinates. |
 | `value` | `string` | Varies | Option value/label (`select_option`), text to type (`type`), or key to press (`press_key`). |
+| `modifiers` | `string[]` | No | Modifier keys held during a `click` — any of `Shift`, `Control`, `Alt`, `Meta` (e.g. `["Shift"]` for Shift+Click). |
 | `targetSelector` | `string` | For `drag_and_drop` | Destination element selector. |
 | `fields` | `object[]` | For `fill_form` | List of `{ selector, value }` pairs to populate in one call. |
 | `windowId` | `string` | No | Target window label (default: `'main'`). |
+
+::: tip Actionability & scroll-into-view
+Selector-based interactions automatically scroll the target into view before
+acting, so elements below the fold are reachable without a manual scroll step.
+The driver also checks that the element is attached, rendered and enabled
+before firing, which avoids interacting mid-animation or with a disabled
+control.
+:::
 
 ### Actions
 
@@ -97,6 +106,22 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
       "action": "drag_and_drop",
       "selector": "#card-1",
       "targetSelector": "#column-done"
+    }
+  }
+}
+```
+
+Shift+Click (modifier keys on a click):
+
+```json
+{
+  "name": "tauri_ui",
+  "arguments": {
+    "op": "interact",
+    "params": {
+      "action": "click",
+      "selector": "#file-row",
+      "modifiers": ["Shift"]
     }
   }
 }

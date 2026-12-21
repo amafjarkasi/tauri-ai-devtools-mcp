@@ -92,6 +92,35 @@ describe('Webview Interactions Unit Tests', () => {
 
          expect(() => { return ExecuteJavaScriptSchema.parse(validInput); }).not.toThrow();
       });
+
+      it('should validate the text-input interact actions', async () => {
+         const { InteractSchema } = await import('../../src/driver/webview-interactions');
+
+         for (const action of [ 'type', 'clear', 'submit', 'press_key' ]) {
+            const input = { action, selector: '#input', value: 'x' };
+            expect(() => { return InteractSchema.parse(input); }).not.toThrow();
+         }
+      });
+
+      it('should validate click with modifiers', async () => {
+         const { InteractSchema } = await import('../../src/driver/webview-interactions');
+
+         const validInput = {
+            action: 'click',
+            selector: 'button',
+            modifiers: [ 'Shift', 'Control' ],
+         };
+
+         expect(() => { return InteractSchema.parse(validInput); }).not.toThrow();
+      });
+
+      it('should validate screenshot with a selector', async () => {
+         const { ScreenshotSchema } = await import('../../src/driver/webview-interactions');
+
+         const validInput = { format: 'png', selector: '[role="dialog"]' };
+
+         expect(() => { return ScreenshotSchema.parse(validInput); }).not.toThrow();
+      });
    });
 
    describe('Function Calls', () => {
@@ -166,6 +195,34 @@ describe('Webview Interactions Unit Tests', () => {
 
          expect(mockExecuteInWebview).toHaveBeenCalledOnce();
          expect(mockExecuteInWebview).toHaveBeenCalledWith(expect.stringContaining('focus'), undefined, undefined);
+      });
+
+      it('should route the type interact action through the interact script', async () => {
+         const { interact } = await import('../../src/driver/webview-interactions');
+
+         const mockExecuteInWebview = vi.mocked(webviewExecutor.executeInWebview);
+
+         mockExecuteInWebview.mockResolvedValue('Typed "hello" into #search');
+
+         const result = await interact({ action: 'type', selector: '#search', value: 'hello' });
+
+         expect(mockExecuteInWebview).toHaveBeenCalledOnce();
+         expect(result).toContain('Typed');
+      });
+
+      it('should pass click modifiers through to the interact script', async () => {
+         const { interact } = await import('../../src/driver/webview-interactions');
+
+         const mockExecuteInWebview = vi.mocked(webviewExecutor.executeInWebview);
+
+         mockExecuteInWebview.mockResolvedValue('Clicked at (10, 10) with Shift');
+
+         await interact({ action: 'click', selector: 'button', modifiers: [ 'Shift' ] });
+
+         expect(mockExecuteInWebview).toHaveBeenCalledOnce();
+         const callArg = mockExecuteInWebview.mock.calls[0][0] as string;
+
+         expect(callArg).toContain('Shift');
       });
 
       it('should blur active element when focusElement is called with empty selector', async () => {

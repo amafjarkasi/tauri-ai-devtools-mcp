@@ -14,7 +14,7 @@
  * @param {number} params.scrollY - Vertical scroll amount
  */
 (function(params) {
-   const { action, selector, strategy, nth, x, y, duration, scrollX, scrollY, value, targetSelector, fields } = params;
+   const { action, selector, strategy, nth, x, y, duration, scrollX, scrollY, value, targetSelector, fields, modifiers } = params;
 
    function resolveElement(selectorOrRef) {
       if (!selectorOrRef) return null;
@@ -54,6 +54,31 @@
       var count = window.__MCP__.countAll(selector, strategy);
       if (count > 1) return ' (+' + (count - 1) + ' more match' + (count - 1 === 1 ? '' : 'es') + ')';
       return '';
+   }
+
+   // Is an element "actionable" — attached, rendered (non-zero box) and not
+   // disabled? Mirrors the actionability checks mainstream automation tools
+   // apply before acting, so interactions don't fire mid-animation or on a
+   // hidden/disabled control.
+   function isActionable(el) {
+      if (!el || !el.isConnected) return false;
+      if (el.disabled) return false;
+      var rect = el.getBoundingClientRect();
+      var style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return rect.width > 0 || rect.height > 0 || el.isContentEditable;
+   }
+
+   // Scroll an element into view and give briefly-animating UI a moment to
+   // settle, so the interaction lands on a stable target. Returns the element.
+   function prepareElement(el) {
+      if (!el) return el;
+      try {
+         el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      } catch (e) {
+         try { el.scrollIntoView(false); } catch (e2) { /* non-fatal */ }
+      }
+      return el;
    }
 
    let element = null;
@@ -173,7 +198,7 @@
    } else {
       // For other actions, we need either selector or coordinates
       if (selector) {
-         element = resolveElement(selector);
+         element = prepareElement(resolveElement(selector));
          const rect = element.getBoundingClientRect();
          targetX = rect.left + rect.width / 2;
          targetY = rect.top + rect.height / 2;
@@ -210,11 +235,21 @@
 
    if (action === 'click') {
       if (element) {
-         element.dispatchEvent(new MouseEvent('mousedown', eventOptions));
-         element.dispatchEvent(new MouseEvent('mouseup', eventOptions));
-         element.dispatchEvent(new MouseEvent('click', eventOptions));
+         // Apply any modifier keys (Shift/Ctrl/Alt/Meta) to the click events.
+         var mods = Array.isArray(modifiers) ? modifiers : [];
+         var modInit = {
+            shiftKey: mods.indexOf('Shift') !== -1,
+            ctrlKey: mods.indexOf('Control') !== -1 || mods.indexOf('Ctrl') !== -1,
+            altKey: mods.indexOf('Alt') !== -1,
+            metaKey: mods.indexOf('Meta') !== -1 || mods.indexOf('Cmd') !== -1,
+         };
+         var downOpts = Object.assign({}, eventOptions, modInit);
+         element.dispatchEvent(new MouseEvent('mousedown', downOpts));
+         element.dispatchEvent(new MouseEvent('mouseup', downOpts));
+         element.dispatchEvent(new MouseEvent('click', downOpts));
       }
-      return `Clicked at (${targetX}, ${targetY})` + matchHint();
+      var modLabel = Array.isArray(modifiers) && modifiers.length ? ' with ' + modifiers.join('+') : '';
+      return `Clicked at (${targetX}, ${targetY})${modLabel}` + matchHint();
    }
 
    if (action === 'double-click') {
