@@ -1029,8 +1029,11 @@ export const TOOLS: ToolDefinition[] = [
    {
       name: 'diagnostics_extra',
       description:
-         '[Tauri Apps Only] Extra diagnostics & contract utilities: ' +
-         'validate_capabilities (src-tauri/capabilities + tauri.conf.json ACL/CSP audit), ' +
+         '[Tauri Apps Only] Extra diagnostics, Tauri v2 doctor & contract utilities: ' +
+         'tauri_doctor (env/engine/deprecated-plugin check), hanging_ipc (in-flight stalled invoke tracker), ' +
+         'channel_stats (Channel<T> stream inspector), updater_check (pubkey/HTTPS feed audit), ' +
+         'classify_network_errors (CORS/CSP/asset-scope diagnosis), sql_audit (migrations list), ' +
+         'validate_capabilities (src-tauri/capabilities + tauri.conf.json ACL/CSP/stronghold audit), ' +
          'resolve_stack_trace (parse JS stack frames & .map sources), ' +
          'har_export / har_replay (HAR 1.2 network export & mock replay), ' +
          'telemetry (Rust watchdog PID/uptime/stalls + webview perf), ' +
