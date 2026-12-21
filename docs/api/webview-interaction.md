@@ -9,7 +9,7 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
 
 | Operation | Legacy Tool | Summary |
 |---|---|---|
-| `tauri_ui(op: "interact")` | `webview_interact` | Click, double-click, long-press, scroll, swipe, focus, select, check/uncheck, fill forms, drag-and-drop. |
+| `tauri_ui(op: "interact")` | `webview_interact` | Click, double-click, long-press, scroll, swipe, focus, hover, right-click, type, clear, submit, press a key, select, check/uncheck, fill forms, drag-and-drop. |
 | `tauri_ui(op: "keyboard")` | `webview_keyboard` | Type text or dispatch key press/down/up events with modifiers. |
 | `tauri_ui(op: "wait")` | `webview_wait_for` | Wait for selectors, disappearances, text, URL, IPC events, network idle, or DOM mutations. |
 | `tauri_ui(op: "batch")` | `dev_lab` | Run a sequence of UI steps in a single round-trip. |
@@ -24,16 +24,53 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `action` | `string` | Yes | `'click'`, `'double-click'`, `'long-press'`, `'scroll'`, `'swipe'`, `'focus'`, `'select_option'`, `'check'`, `'uncheck'`, `'fill_form'`, `'drag_and_drop'`. |
-| `selector` | `string` | No | CSS selector or snapshot ref (e.g., `ref=e3`). |
-| `x`, `y` | `number` | No | Direct viewport coordinates. |
+| `action` | `string` | Yes | One of the interaction actions below. |
+| `selector` | `string` | No | CSS selector, XPath, text content, or snapshot ref (e.g., `ref=e3`). |
+| `strategy` | `'css' \| 'xpath' \| 'text'` | No | Selector strategy (default: `'css'`). |
+| `nth` | `number` | No | Zero-based index to disambiguate multiple matches. |
+| `x`, `y` | `number` | No | Direct viewport coordinates (for coordinate-based interactions). |
 | `duration` | `number` | No | Duration in ms (default: `500` for `long-press`, `300` for `swipe`). |
 | `scrollX`, `scrollY` | `number` | No | Scroll deltas in pixels (positive = right/down). |
 | `fromX`, `fromY`, `toX`, `toY` | `number` | No | Swipe start/end coordinates. |
-| `value` | `string` | For `select_option` | Option value or label to select. |
+| `value` | `string` | Varies | Option value/label (`select_option`), text to type (`type`), or key to press (`press_key`). |
 | `targetSelector` | `string` | For `drag_and_drop` | Destination element selector. |
 | `fields` | `object[]` | For `fill_form` | List of `{ selector, value }` pairs to populate in one call. |
 | `windowId` | `string` | No | Target window label (default: `'main'`). |
+
+### Actions
+
+| Action | Purpose |
+|---|---|
+| `click` | Single click (mousedown + mouseup + click). |
+| `double-click` | Two rapid clicks plus a `dblclick` event. |
+| `long-press` | Press held for `duration` ms before release. |
+| `hover` | Pointer/mouse enter + move over the element. |
+| `right-click` | Context-menu click (`contextmenu` event). |
+| `scroll` | Scroll the element (or window) by `scrollX`/`scrollY`. |
+| `swipe` | Touch-style swipe from `(fromX, fromY)` to `(toX, toY)`. |
+| `focus` | Focus the element without clicking. |
+| `type` | Focus and set the element's text (React/Vue/Svelte-compatible). |
+| `clear` | Empty an input/textarea/contenteditable's value. |
+| `submit` | Press Enter in the element, or click it if it's a submit button. |
+| `press_key` | Focus and press a specific key (`Enter`, `Tab`, `ArrowDown`, …). |
+| `select_option` | Choose an option in a `<select>` by value or label. |
+| `check` / `uncheck` | Set a checkbox/radio to checked/unchecked. |
+| `fill_form` | Populate many `{ selector, value }` fields in one call. |
+| `drag_and_drop` | Drag the source element onto `targetSelector`. |
+
+```json
+{
+  "name": "tauri_ui",
+  "arguments": {
+    "op": "interact",
+    "params": {
+      "action": "type",
+      "selector": "#search",
+      "value": "reading"
+    }
+  }
+}
+```
 
 ```json
 {

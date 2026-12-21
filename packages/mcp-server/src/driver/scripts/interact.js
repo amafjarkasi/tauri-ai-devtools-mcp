@@ -72,6 +72,66 @@
       el.dispatchEvent(new Event('change', { bubbles: true }));
    }
 
+   // For type action: focus the element and set its text, dispatching the
+   // input/change events that React/Vue/Svelte controlled inputs listen for.
+   if (action === 'type') {
+      if (!selector) throw new Error('type action requires a selector');
+      if (value === null || value === undefined) {
+         throw new Error('type action requires a value (the text to type)');
+      }
+      var typeEl = resolveElement(selector);
+      typeEl.focus();
+      if (typeEl.isContentEditable) {
+         typeEl.textContent = String(value);
+         typeEl.dispatchEvent(new Event('input', { bubbles: true }));
+      } else {
+         setNativeValue(typeEl, String(value));
+      }
+      return 'Typed "' + value + '" into ' + selector + matchHint();
+   }
+
+   // For clear action: empty an input/textarea/contenteditable's value.
+   if (action === 'clear') {
+      if (!selector) throw new Error('clear action requires a selector');
+      var clearEl = resolveElement(selector);
+      clearEl.focus();
+      if (clearEl.isContentEditable) {
+         clearEl.textContent = '';
+      } else {
+         setNativeValue(clearEl, '');
+      }
+      return 'Cleared ' + selector + matchHint();
+   }
+
+   // For submit action: press Enter in the element (submits a form or confirms
+   // an input). Falls back to clicking the element if it is a submit button.
+   if (action === 'submit') {
+      if (!selector) throw new Error('submit action requires a selector');
+      var submitEl = resolveElement(selector);
+      if (submitEl.tagName === 'BUTTON' || submitEl.type === 'submit') {
+         submitEl.click();
+         return 'Submitted via ' + selector + matchHint();
+      }
+      submitEl.focus();
+      submitEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+      submitEl.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+      return 'Submitted ' + selector + matchHint();
+   }
+
+   // For press_key action: focus the element and press a specific key
+   // (e.g. "Enter", "Tab", "ArrowDown", "Escape").
+   if (action === 'press_key') {
+      if (!selector) throw new Error('press_key action requires a selector');
+      if (!value) throw new Error('press_key action requires a value (the key to press)');
+      var keyEl = resolveElement(selector);
+      keyEl.focus();
+      var keyInit = { key: value, code: value, bubbles: true, cancelable: true };
+      keyEl.dispatchEvent(new KeyboardEvent('keydown', keyInit));
+      keyEl.dispatchEvent(new KeyboardEvent('keypress', keyInit));
+      keyEl.dispatchEvent(new KeyboardEvent('keyup', keyInit));
+      return 'Pressed "' + value + '" on ' + selector + matchHint();
+   }
+
    // For fill_form action, selector is optional (each field carries its own selector)
    if (action === 'fill_form') {
       if (!Array.isArray(fields) || fields.length === 0) {

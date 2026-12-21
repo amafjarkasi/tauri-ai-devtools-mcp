@@ -57,8 +57,12 @@ export const InteractSchema = WindowTargetSchema.extend({
    action: z.enum([
       'click', 'double-click', 'long-press', 'scroll', 'swipe', 'focus',
       'hover', 'right-click', 'select_option', 'check', 'uncheck',
-      'fill_form', 'drag_and_drop',
-   ]).describe('Type of interaction to perform'),
+      'fill_form', 'drag_and_drop', 'type', 'clear', 'submit', 'press_key',
+   ]).describe(
+      'Type of interaction: pointer (click, double-click, long-press, hover, ' +
+      'right-click), scroll/swipe, text input (type, clear, submit, press_key), ' +
+      'form controls (focus, select_option, check, uncheck, fill_form), or drag_and_drop.'
+   ),
    selector: z.string().optional().describe(
       'Element selector: CSS selector (default), XPath expression, text content, or ref ID (e.g., "ref=e3")'
    ),
@@ -74,7 +78,10 @@ export const InteractSchema = WindowTargetSchema.extend({
    fromY: z.number().optional().describe('Starting Y coordinate for swipe'),
    toX: z.number().optional().describe('Ending X coordinate for swipe'),
    toY: z.number().optional().describe('Ending Y coordinate for swipe'),
-   value: z.string().optional().describe('Option value or label (for "select_option")'),
+   value: z.string().optional().describe(
+      'Option value or label (for "select_option"), the text to type (for "type"), ' +
+      'or the key to press (for "press_key", e.g. "Enter", "Tab", "ArrowDown")'
+   ),
    targetSelector: z.string().optional().describe('Drop target selector (for "drag_and_drop")'),
    fields: z.array(z.object({
       selector: z.string(),

@@ -28,7 +28,7 @@ All 33 legacy tool names remain directly callable. Pass `--legacy-tools` (or set
 |---|---|---|---|---|
 | `tauri_session` | `connect` | Read/Write | `connect`, `tasks`, `search`, `schema`, `devices`, `setup` | Connect to apps, manage MCP tasks, list mobile devices, fetch setup steps, search tools, and look up Zod schemas. |
 | `tauri_window` | `window` | Read/Write | `window`, `app` | List, inspect, resize, move, focus, theme, zoom, or create windows; list monitors, navigate, reload, clear cache, toggle DevTools, and manage `tauri dev`. |
-| `tauri_ui` | `interact` | Read/Write | `interact`, `keyboard`, `wait`, `batch` | Click, scroll, swipe, fill forms, drag-and-drop, send keys, wait for DOM/network/IPC conditions, and run multi-step batches. |
+| `tauri_ui` | `interact` | Read/Write | `interact`, `keyboard`, `wait`, `batch` | Click, scroll, swipe, type, clear, submit, press keys, fill forms, drag-and-drop, wait for DOM/network/IPC conditions, and run multi-step batches. |
 | `tauri_inspect` | `snapshot` | Read-only | `find`, `snapshot`, `screenshot`, `select`, `pointed`, `a11y_audit` | Find elements, take accessibility or structure snapshots, capture screenshots, run the element picker, read pointed elements, and audit accessibility. |
 | `tauri_eval` | `hook` | Read/Write | `js`, `hook` | Execute JavaScript in the webview (`--no-js-eval` disables `js`) or invoke registered JS/Rust debug hooks. |
 | `tauri_logs` | `read` | Read-only | `read`, `dedup`, `stack`, `sidecar` | Read JS, Rust, Android, iOS, and OS logs; deduplicate repeated lines, resolve stack frames, and record sidecar output. |

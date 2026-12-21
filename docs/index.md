@@ -28,7 +28,7 @@ async function copyInstall() {
   <section class="td-hero">
     <div class="td-hero-copy">
       <div class="td-eyebrow">
-        <span class="td-dot" />
+        <span class="td-dot"></span>
         MCP server &amp; Rust bridge · Tauri v2
       </div>
       <h1 class="td-title">Control your Tauri app from any AI agent.</h1>
@@ -49,20 +49,23 @@ async function copyInstall() {
 
     <div class="td-terminal" aria-label="Example MCP tool call">
       <div class="td-term-bar">
-        <span class="td-term-dots"><i /><i /><i /></span>
+        <span class="td-term-dots"><i></i><i></i><i></i></span>
         <span class="td-term-title">mcp · stdio</span>
         <span class="td-term-badge">12 tools · ~1.7k tok</span>
       </div>
-      <pre v-pre class="td-term-body"><span class="t-dim">// 1. Audit config, capabilities &amp; engine</span>
-<span class="t-key">call</span> <span class="t-fn">tauri_diagnose</span>({ op: <span class="t-str">"doctor"</span> })
-<span class="t-dim">→</span> capabilitiesOk: <span class="t-ok">true</span>
-  findings: [warn] security.csp is unset
-<span class="t-blank"></span><span class="t-dim">// 2. Catch stalled invoke() calls</span>
-<span class="t-key">call</span> <span class="t-fn">tauri_ipc</span>({ op: <span class="t-str">"hanging"</span>, params: { thresholdMs: <span class="t-num">3000</span> } })
-<span class="t-dim">→</span> totalPending: <span class="t-num">0</span>, hanging: []
-<span class="t-blank"></span><span class="t-dim">// 3. Inspect Rust panics + JS errors together</span>
-<span class="t-key">call</span> <span class="t-fn">tauri_logs</span>({ op: <span class="t-str">"read"</span>, params: { source: <span class="t-str">"all"</span> } })
-<span class="t-dim">→</span> <span class="t-ok">0 errors</span> · deduplicated ×14</pre>
+      <pre class="td-term-body">
+        <span class="t-dim">// 1. Audit config, capabilities and engine</span>
+        <span class="t-key">call</span> <span class="t-fn">tauri_diagnose</span> op doctor
+        <span class="t-dim">-&gt;</span> capabilitiesOk true
+        <span class="t-blank"></span>
+        <span class="t-dim">// 2. Catch stalled invoke calls</span>
+        <span class="t-key">call</span> <span class="t-fn">tauri_ipc</span> op hanging
+        <span class="t-dim">-&gt;</span> totalPending 0
+        <span class="t-blank"></span>
+        <span class="t-dim">// 3. Inspect Rust panics and JS errors together</span>
+        <span class="t-key">call</span> <span class="t-fn">tauri_logs</span> op read
+        <span class="t-dim">-&gt;</span> 0 errors deduplicated
+      </pre>
     </div>
   </section>
 
