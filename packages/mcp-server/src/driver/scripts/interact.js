@@ -121,6 +121,33 @@
       return el;
    }
 
+   // Briefly flash an outline on the element that was acted on, so a human
+   // watching (or the agent, via a follow-up screenshot) can confirm the right
+   // target was hit. Uses a temporary overlay positioned over the element so
+   // it never mutates the page's own styles or layout.
+   function highlightElement(el) {
+      if (!el || !el.getBoundingClientRect) return;
+      var rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+      var overlay = document.createElement('div');
+      overlay.setAttribute('aria-hidden', 'true');
+      overlay.style.cssText =
+         'position:fixed;z-index:2147483646;pointer-events:none;' +
+         'left:' + rect.left + 'px;top:' + rect.top + 'px;' +
+         'width:' + rect.width + 'px;height:' + rect.height + 'px;' +
+         'border:2px solid #38bdf8;border-radius:4px;' +
+         'box-shadow:0 0 0 2px rgba(56,189,248,0.25);' +
+         'transition:opacity 220ms ease;opacity:1;';
+      document.body.appendChild(overlay);
+      // Fade out and remove so the highlight is a brief confirmation flash.
+      setTimeout(function() {
+         overlay.style.opacity = '0';
+         setTimeout(function() {
+            if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+         }, 240);
+      }, 320);
+   }
+
    // A soft, non-blocking actionability note appended to the result message so
    // the caller knows when an element is hidden, disabled, obscured, animating,
    // or has no box — without failing the interaction (coordinate-based clicks
@@ -218,6 +245,7 @@
       } else {
          setNativeValue(typeEl, String(value));
       }
+      highlightElement(typeEl);
       return 'Typed "' + value + '" into ' + selector + matchHint() + actionabilityNote(typeEl, { checkEditable: true });
    }
 
@@ -231,6 +259,7 @@
       } else {
          setNativeValue(clearEl, '');
       }
+      highlightElement(clearEl);
       return 'Cleared ' + selector + matchHint() + actionabilityNote(clearEl, { checkEditable: true });
    }
 
@@ -241,6 +270,7 @@
       var submitEl = prepareElement(resolveElement(selector));
       if (submitEl.tagName === 'BUTTON' || submitEl.type === 'submit') {
          submitEl.click();
+         highlightElement(submitEl);
          return 'Submitted via ' + selector + matchHint() + actionabilityNote(submitEl);
       }
       submitEl.focus();
@@ -248,6 +278,7 @@
       submitEl.dispatchEvent(new KeyboardEvent('keydown', enterInit));
       submitEl.dispatchEvent(new KeyboardEvent('keypress', enterInit));
       submitEl.dispatchEvent(new KeyboardEvent('keyup', enterInit));
+      highlightElement(submitEl);
       return 'Submitted ' + selector + matchHint() + actionabilityNote(submitEl);
    }
 
@@ -263,6 +294,7 @@
       keyEl.dispatchEvent(new KeyboardEvent('keydown', keyInit));
       keyEl.dispatchEvent(new KeyboardEvent('keypress', keyInit));
       keyEl.dispatchEvent(new KeyboardEvent('keyup', keyInit));
+      highlightElement(keyEl);
       return 'Pressed "' + value + '" on ' + selector + matchHint() + actionabilityNote(keyEl);
    }
 
@@ -370,6 +402,7 @@
          element.dispatchEvent(new MouseEvent('mousedown', downOpts));
          element.dispatchEvent(new MouseEvent('mouseup', downOpts));
          element.dispatchEvent(new MouseEvent('click', downOpts));
+         highlightElement(element);
       }
       var modLabel = Array.isArray(modifiers) && modifiers.length ? ' with ' + modifiers.join('+') : '';
       return `Clicked at (${targetX}, ${targetY})${modLabel}` + matchHint() + actionabilityNote(element);
@@ -384,6 +417,7 @@
          element.dispatchEvent(new MouseEvent('mouseup', eventOptions));
          element.dispatchEvent(new MouseEvent('click', eventOptions));
          element.dispatchEvent(new MouseEvent('dblclick', eventOptions));
+         highlightElement(element);
       }
       return `Double-clicked at (${targetX}, ${targetY})` + matchHint() + actionabilityNote(element);
    }
@@ -394,6 +428,7 @@
          setTimeout(() => {
             element.dispatchEvent(new MouseEvent('mouseup', eventOptions));
          }, duration);
+         highlightElement(element);
       }
       return `Long-pressed at (${targetX}, ${targetY}) for ${duration}ms` + matchHint() + actionabilityNote(element);
    }
@@ -406,6 +441,7 @@
          element.dispatchEvent(new MouseEvent('mouseenter', eventOptions));
          element.dispatchEvent(new PointerEvent('pointermove', pointerOptions));
          element.dispatchEvent(new MouseEvent('mousemove', eventOptions));
+         highlightElement(element);
       }
       return `Hovered at (${targetX}, ${targetY})` + matchHint() + actionabilityNote(element);
    }
@@ -415,6 +451,7 @@
          element.dispatchEvent(new MouseEvent('mousedown', rightButtonOptions));
          element.dispatchEvent(new MouseEvent('mouseup', rightButtonOptions));
          element.dispatchEvent(new MouseEvent('contextmenu', rightButtonOptions));
+         highlightElement(element);
       }
       return `Right-clicked at (${targetX}, ${targetY})` + matchHint() + actionabilityNote(element);
    }
@@ -446,6 +483,7 @@
       // Use the shared helper so React/Vue/Svelte controlled selects update
       // reliably (value-tracker reset + InputEvent), not just a raw assignment.
       setNativeValue(element, matchOpt.value);
+      highlightElement(element);
       return 'Selected option "' + matchOpt.text + '" (value="' + matchOpt.value + '")' + matchHint() + actionabilityNote(element);
    }
 
@@ -455,6 +493,7 @@
       if (Boolean(element.checked) !== wantChecked) {
          element.click();
       }
+      highlightElement(element);
       return (wantChecked ? 'Checked ' : 'Unchecked ') + (selector || 'element') + matchHint() + actionabilityNote(element);
    }
 
@@ -483,6 +522,8 @@
          dropEl.dispatchEvent(new MouseEvent('mouseup', dropInit));
       }
       element.dispatchEvent(new DragEvent('dragend', dropInit));
+      highlightElement(element);
+      if (dropEl) highlightElement(dropEl);
       return 'Dragged ' + (selector || '(' + targetX + ',' + targetY + ')') + ' to ' + (targetSelector || '(' + dropInit.clientX + ',' + dropInit.clientY + ')') + actionabilityNote(element);
    }
 

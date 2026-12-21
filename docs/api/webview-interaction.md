@@ -39,7 +39,7 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
 | `fields` | `object[]` | For `fill_form` | List of `{ selector, value }` pairs to populate in one call. |
 | `windowId` | `string` | No | Target window label (default: `'main'`). |
 
-::: tip Actionability & scroll-into-view
+::: tip Actionability, scroll-into-view & visual feedback
 Selector-based interactions automatically scroll the target into view before
 acting, so elements below the fold are reachable without a manual scroll step.
 The driver checks Playwright-style actionability before firing — **visible**
@@ -49,6 +49,11 @@ events** (topmost hit target, not obscured by an overlay), and **stable** (not
 mid-animation). Issues surface as soft warnings in the result (e.g.
 `(warning: element is obscured by another element, mid-animation)`) without
 failing coordinate-based interactions.
+
+Each interaction also briefly **flashes an outline** over the element it acted
+on, so a human watching (or the agent, via a follow-up screenshot) can confirm
+the right target was hit. The highlight is a temporary overlay that fades out
+and never mutates the page's own styles or layout.
 :::
 
 ### Actions
