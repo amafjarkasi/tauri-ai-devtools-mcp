@@ -84,6 +84,7 @@ Bundles debugging context, runs composite multi-step workflows, performs static 
 | `sql` | `diagnostics_extra` | Audit SQL plugin configuration and migration setup. |
 | `bundle_audit` | — | Inspect bundle config and asset sizes for release readiness. |
 | `telemetry` | `diagnostics_extra` | Read stall watchdog metrics, heap, DOM node count, long tasks, and Web Vitals (LCP, CLS, INP, TTFB, FCP). |
+| `act_and_verify` | `composite_workflow` | Act on the UI, then verify — now including a **performance correlation**: Web Vitals / long-task / memory / DOM-size captured before and after the interaction, with a computed delta and verdict. |
 | `diff_save` | `dev_accelerator` | Save a named screenshot baseline for regression comparisons. |
 | `diff_baseline` | `dev_accelerator` | Compare current viewport against a saved baseline. |
 | `diff_png` | `diagnostics_extra` | Pure-Node (`node:zlib`) RGBA/RGB PNG pixel diff with red-highlighted output. |

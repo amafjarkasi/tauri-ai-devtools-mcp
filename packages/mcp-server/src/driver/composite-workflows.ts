@@ -65,6 +65,10 @@ export async function runCompositeWorkflow(options: CompositeWorkflowOptions): P
          ).catch(() => { return '0'; })
       ) as number;
 
+      // Capture a performance baseline BEFORE the interaction, so we can measure
+      // the interaction's performance impact (Web Vitals, long tasks, memory).
+      const perfBefore = await capturePerfMetrics(windowId, appIdentifier);
+
       let actionResult = 'no action specified';
 
       if (options.action === 'navigate' && options.value) {
@@ -99,6 +103,11 @@ export async function runCompositeWorkflow(options: CompositeWorkflowOptions): P
 
       const afterErrors = Number(JSON.parse(afterErrorsRaw)) || 0;
 
+      // Capture performance AFTER the interaction and compute the delta, so the
+      // agent can see how this interaction affected UI performance.
+      const perfAfter = await capturePerfMetrics(windowId, appIdentifier);
+      const perfDelta = computePerfDelta(perfBefore, perfAfter);
+
       content.push({
          type: 'text',
          text: JSON.stringify({
@@ -109,6 +118,11 @@ export async function runCompositeWorkflow(options: CompositeWorkflowOptions): P
             networkErrors: JSON.parse(netErrors),
             rustErrors: rustLogs,
             snapshotDiff: diff,
+            performance: {
+               before: perfBefore,
+               after: perfAfter,
+               delta: perfDelta,
+            },
          }, null, 2),
       });
 
@@ -289,16 +303,130 @@ export async function runCompositeWorkflow(options: CompositeWorkflowOptions): P
 
    const passed = checks.filter((c) => { return c.pass; }).length;
 
-   content.push({
-      type: 'text',
-      text: JSON.stringify({
-         workflow: 'ship_readiness_check',
-         verdict: passed === checks.length ? 'GO' : 'NO-GO',
-         score: `${passed}/${checks.length}`,
-         checks,
-         runtimeConfig: cfgRes.success ? cfgRes.data : null,
-         ipcStats: ipcStatsRes.success ? ipcStatsRes.data : null,
-      }, null, 2),
-   });
-   return content;
+    content.push({
+       type: 'text',
+       text: JSON.stringify({
+          workflow: 'ship_readiness_check',
+          verdict: passed === checks.length ? 'GO' : 'NO-GO',
+          score: `${passed}/${checks.length}`,
+          checks,
+          runtimeConfig: cfgRes.success ? cfgRes.data : null,
+          ipcStats: ipcStatsRes.success ? ipcStatsRes.data : null,
+       }, null, 2),
+    });
+    return content;
+}
+
+// ============================================================================
+// Performance correlation helpers
+// ============================================================================
+
+/** A captured performance snapshot (Web Vitals + long tasks + memory + DOM size). */
+export interface PerfSnapshot {
+   webVitals?: { lcp?: number | null; cls?: number; inp?: number | null; ttfb?: number | null; fcp?: number | null };
+   longTaskCount?: number;
+   longestTaskMs?: number;
+   heapUsedMB?: number;
+   domNodeCount?: number;
+   captured?: boolean;
+}
+
+/**
+ * Capture a performance snapshot from the webview via the bridge's
+ * __MCP_GET_PERF_METRICS__, degrading gracefully when unavailable. Returns a
+ * normalized PerfSnapshot so before/after captures are directly comparable.
+ */
+export async function capturePerfMetrics(
+   windowId?: string,
+   appIdentifier?: string | number,
+): Promise<PerfSnapshot> {
+   try {
+      const raw = await executeInWebview(
+         'return window.__MCP_GET_PERF_METRICS__ ? window.__MCP_GET_PERF_METRICS__() : null;',
+         windowId,
+         appIdentifier,
+      );
+      const parsed = JSON.parse(raw) as {
+         webVitals?: PerfSnapshot['webVitals'];
+         longTasks?: Array<{ duration: number }>;
+         memory?: { usedJSHeapSize?: number };
+         domNodeCount?: number;
+      } | null;
+      if (!parsed) return { captured: false };
+
+      const longTasks = parsed.longTasks ?? [];
+      const longest = longTasks.reduce((max, t) => Math.max(max, t.duration || 0), 0);
+      return {
+         captured: true,
+         webVitals: parsed.webVitals,
+         longTaskCount: longTasks.length,
+         longestTaskMs: longest,
+         heapUsedMB: parsed.memory?.usedJSHeapSize
+            ? Math.round((parsed.memory.usedJSHeapSize / (1024 * 1024)) * 10) / 10
+            : undefined,
+         domNodeCount: parsed.domNodeCount,
+      };
+   } catch {
+      return { captured: false };
+   }
+}
+
+/**
+ * Compute the performance delta between two snapshots, so an agent can see how
+ * an interaction affected UI performance. Reports the change in the metrics
+ * that matter for interactions: INP (responsiveness), long tasks (main-thread
+ * blocking), heap (memory growth), and DOM size. A negative delta is an
+ * improvement; a positive delta is a regression.
+ */
+export function computePerfDelta(before: PerfSnapshot, after: PerfSnapshot): PerfDelta {
+   const delta: PerfDelta = {};
+   if (!before.captured || !after.captured) {
+      delta.note = 'Performance metrics unavailable before or after the interaction.';
+      return delta;
+   }
+   const beforeVitals = before.webVitals ?? {};
+   const afterVitals = after.webVitals ?? {};
+
+   if (typeof afterVitals.inp === 'number' && typeof beforeVitals.inp === 'number') {
+      delta.inpMs = afterVitals.inp - beforeVitals.inp;
+   }
+   if (typeof afterVitals.lcp === 'number' && typeof beforeVitals.lcp === 'number') {
+      delta.lcpMs = afterVitals.lcp - beforeVitals.lcp;
+   }
+   if (typeof after.longTaskCount === 'number' && typeof before.longTaskCount === 'number') {
+      delta.newLongTasks = after.longTaskCount - before.longTaskCount;
+   }
+   if (typeof after.longestTaskMs === 'number' && typeof before.longestTaskMs === 'number') {
+      delta.longestTaskMs = after.longestTaskMs - before.longestTaskMs;
+   }
+   if (typeof after.heapUsedMB === 'number' && typeof before.heapUsedMB === 'number') {
+      delta.heapGrowthMB = Math.round((after.heapUsedMB - before.heapUsedMB) * 10) / 10;
+   }
+   if (typeof after.domNodeCount === 'number' && typeof before.domNodeCount === 'number') {
+      delta.domNodeGrowth = after.domNodeCount - before.domNodeCount;
+   }
+
+   // A short, human/agent-readable verdict on the interaction's performance cost.
+   const concerns: string[] = [];
+   if (typeof delta.inpMs === 'number' && delta.inpMs > 200) concerns.push(`INP +${delta.inpMs}ms (slow interaction)`);
+   if (typeof delta.newLongTasks === 'number' && delta.newLongTasks > 0) concerns.push(`${delta.newLongTasks} new long task(s)`);
+   if (typeof delta.heapGrowthMB === 'number' && delta.heapGrowthMB > 10) concerns.push(`heap +${delta.heapGrowthMB}MB`);
+   if (typeof delta.domNodeGrowth === 'number' && delta.domNodeGrowth > 500) concerns.push(`DOM +${delta.domNodeGrowth} nodes`);
+   delta.verdict = concerns.length === 0
+      ? 'No significant performance impact from this interaction.'
+      : `Performance impact: ${concerns.join('; ')}.`;
+
+   return delta;
+}
+
+/** The computed performance delta between two snapshots. */
+export interface PerfDelta {
+   inpMs?: number;
+   lcpMs?: number;
+   newLongTasks?: number;
+   longestTaskMs?: number;
+   heapGrowthMB?: number;
+   domNodeGrowth?: number;
+   verdict?: string;
+   note?: string;
 }
