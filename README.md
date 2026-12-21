@@ -13,6 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square" alt="License" /></a>
   <a href="https://v2.tauri.app"><img src="https://img.shields.io/badge/tauri-v2-d97706?style=flat-square" alt="Tauri v2" /></a>
   <img src="https://img.shields.io/badge/tools-12%20consolidated%20(%2B33%20legacy)-334155?style=flat-square" alt="Tools" />
+  <img src="https://img.shields.io/badge/version-0.14.0-2f6f4f?style=flat-square" alt="Version" />
 </p>
 
 <p align="center">
@@ -30,6 +31,16 @@
 Instead of shipping dozens of verbose tool definitions every turn, it exposes **12 domain tools** (~1,737 tokens/turn, down **87.6%** from ~14,036 across the 33 flat tools). Every underlying tool remains directly routable as a hidden alias for backward compatibility, and exact per-tool schemas can be pulled on demand via `tauri_session(op: "schema")`.
 
 Forked from [hypothesi/mcp-server-tauri](https://github.com/hypothesi/mcp-server-tauri) (v0.13.3). Adds Rust backend log capture, runtime stall watchdog, full window and lifecycle control, network monitoring and mocking, HAR 1.2 export/replay, session recording (keyframe storyboards, DOM replay, `.webm`), visual baseline diffing, capability/updater audits, inline element comments, and token-saving output modes (`--compact`, `--format toon`, `fields` projection).
+
+## What's new in 0.14.0
+
+- **Consolidated tool surface** — the 33 flat tools are grouped into 12 domain tools (`tauri_session`, `tauri_window`, `tauri_ui`, `tauri_inspect`, `tauri_eval`, `tauri_logs`, `tauri_ipc`, `tauri_network`, `tauri_state`, `tauri_native`, `tauri_record`, `tauri_diagnose`), cutting per-turn schema tokens by ~88%. The legacy names stay callable as hidden aliases.
+- **Rust backend visibility** — in-memory log ring buffer, automatic panic hook, runtime stall watchdog, and optional `log-bridge` / `tracing-bridge` Cargo features.
+- **Window, mobile and lifecycle control** — resize, move, fullscreen, theme, zoom, create window, monitor listing, navigation, reload, DevTools toggle, restart/exit, and managed `tauri dev`.
+- **IPC and network tooling** — command execution, IPC capture with latency stats, hanging-call tracking, fetch/XHR/WebSocket monitoring, request mocking, and HAR 1.2 export/replay.
+- **Testing and auditing** — storage inspection and time-travel snapshots, frozen clock, dialog mocks, deep links, inline element comments, session recording, PNG pixel diffing, bundle/capability/updater audits, and composite workflows.
+- **MCP protocol support** — resources with subscriptions, `resource_link` offloading for large outputs, MCP Tasks, `outputSchema`/`structuredContent`, and an inline dashboard widget.
+- **Token efficiency** — duplicate collapsing, cached `list_windows`, `fields` projection, `--compact`, and `--format toon`.
 
 ## What it covers
 
