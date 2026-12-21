@@ -19,7 +19,7 @@ agent skills directly into Claude Code without manual file editing.
 In Claude Code, run:
 
 ```text
-/plugin marketplace add hypothesi/mcp-server-tauri
+/plugin marketplace add amafjarkasi/tauri-ai-devtools-mcp
 ```
 
 ### 2. Install the plugin

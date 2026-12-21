@@ -22,13 +22,13 @@ is the easiest way to install:
 
 ```bash
 # Interactive — choose which skills and agents to target
-npx skills add hypothesi/mcp-server-tauri
+npx skills add amafjarkasi/tauri-ai-devtools-mcp
 
 # Install the bundled skill for Claude Code, no prompts
-npx skills add hypothesi/mcp-server-tauri -a claude-code --all -y
+npx skills add amafjarkasi/tauri-ai-devtools-mcp -a claude-code --all -y
 
 # Install to a specific agent globally (applies to every project)
-npx skills add hypothesi/mcp-server-tauri -g -a cursor --all -y
+npx skills add amafjarkasi/tauri-ai-devtools-mcp -g -a cursor --all -y
 ```
 
 ### Useful options
@@ -43,7 +43,7 @@ npx skills add hypothesi/mcp-server-tauri -g -a cursor --all -y
 
 ```bash
 # Preview available skills
-npx skills add hypothesi/mcp-server-tauri --list
+npx skills add amafjarkasi/tauri-ai-devtools-mcp --list
 ```
 
 ## Available Skill
@@ -70,7 +70,7 @@ your agent configuration files (`CLAUDE.md`, `.cursorrules`, etc.).
 If you use Claude Code, you can install the bundled skill as a Claude Code Plugin instead:
 
 ```bash
-/plugin marketplace add hypothesi/mcp-server-tauri
+/plugin marketplace add amafjarkasi/tauri-ai-devtools-mcp
 /plugin install tauri-mcp-cli
 ```
 
