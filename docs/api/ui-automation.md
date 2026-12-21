@@ -199,7 +199,7 @@ For inline pinned notes, the user can **Ctrl+Alt+Shift+Click** any element to op
 
 **Consolidated:** `tauri_inspect(op: "a11y_audit")`
 
-Runs an automated in-page accessibility check covering missing accessible names, contrast/label warnings, heading order, and ARIA issues.
+Runs an automated in-page accessibility check covering missing accessible names, duplicate IDs, missing image alt text, positive tabindex, skipped heading levels, and inputs without an associated label. Each issue includes a concrete **`fix`** suggestion (what to add or change), so an agent can go from *detect* to *fix* without guessing — e.g. `missing_labels` suggests adding visible text, an `aria-label`, or a `<label for>`; `skipped_heading_levels` suggests consecutive h1→h2→h3 ordering.
 
 ```json
 {
