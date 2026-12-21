@@ -315,24 +315,29 @@ describe('Webview Interactions Unit Tests', () => {
    });
 
    describe('Error Handling', () => {
-      it('should handle errors from executeInWebview', async () => {
+      it('should handle errors from executeInWebview with a structured message', async () => {
          const { interact } = await import('../../src/driver/webview-interactions');
 
          const mockExecuteInWebview = vi.mocked(webviewExecutor.executeInWebview);
 
          mockExecuteInWebview.mockRejectedValue(new Error('WebView error'));
 
-         await expect(interact({ action: 'click', selector: 'button' })).rejects.toThrow('Interaction failed');
+         // Structured errors carry what / why / next sections.
+         await expect(interact({ action: 'click', selector: 'button' })).rejects.toThrow(/What: .*interaction failed/);
+         await expect(interact({ action: 'click', selector: 'button' })).rejects.toThrow(/Why: WebView error/);
+         await expect(interact({ action: 'click', selector: 'button' })).rejects.toThrow(/Next:/);
       });
 
-      it('should handle errors when element not found', async () => {
+      it('should handle errors when element not found with recovery hints', async () => {
          const { focusElement } = await import('../../src/driver/webview-interactions');
 
          const mockExecuteInWebview = vi.mocked(webviewExecutor.executeInWebview);
 
          mockExecuteInWebview.mockRejectedValue(new Error('Element not found'));
 
-         await expect(focusElement({ selector: '.nonexistent' })).rejects.toThrow('Focus failed');
+         // The "element not found" kind yields concrete recovery suggestions.
+         await expect(focusElement({ selector: '.nonexistent' })).rejects.toThrow(/Focusing the element failed/);
+         await expect(focusElement({ selector: '.nonexistent' })).rejects.toThrow(/selector matched nothing|re-anchored|self-heal/i);
       });
    });
 });

@@ -7,6 +7,16 @@ description: Interact with Tauri webviews — clicks, form fills, drag-and-drop,
 
 Tools for driving user interactions, waiting on UI or network state, capturing screenshots, and executing JavaScript inside the Tauri webview.
 
+::: tip Structured error surfaces
+Interaction failures return a structured, three-part message — **What** happened,
+**Why** it happened, and **Next** concrete recovery steps — instead of a generic
+"something went wrong". The suggestions are tailored to the failure kind (e.g. an
+"element not found" suggests re-running a snapshot, using a role+name selector, or
+relying on the tool's self-healing). This helps an AI agent decide whether to
+retry, re-target, or escalate without guessing, which keeps agentic build-test-revise
+loops moving.
+:::
+
 | Operation | Legacy Tool | Summary |
 |---|---|---|
 | `tauri_ui(op: "interact")` | `webview_interact` | Click, double-click, long-press, scroll, swipe, focus, hover, right-click, type, clear, submit, press a key, select, check/uncheck, fill forms, drag-and-drop. |

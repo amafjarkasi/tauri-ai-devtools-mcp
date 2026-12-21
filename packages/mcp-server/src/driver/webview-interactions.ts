@@ -12,6 +12,58 @@ import {
 import { SCRIPTS, buildScript, buildTypeScript, buildKeyEventScript } from './scripts/index.js';
 
 // ============================================================================
+// Structured error surfaces
+// ============================================================================
+
+/**
+ * Build a structured, three-part error message (what / why / next) so an AI
+ * agent — or a human — can diagnose a failure and choose a recovery without
+ * guessing. Generic "something went wrong" errors are especially costly in
+ * agentic loops, where the agent must decide whether to retry, re-target, or
+ * escalate. `next` offers concrete suggestions tailored to the failure kind.
+ */
+export function structuredError(
+   what: string,
+   why: string,
+   next: string[],
+): Error {
+   const lines = [`What: ${what}`, `Why: ${why}`, 'Next:'];
+   for (const suggestion of next) {
+      lines.push(`  - ${suggestion}`);
+   }
+
+   return new Error(lines.join('\n'));
+}
+
+/** Map a raw error message to concrete recovery suggestions by failure kind. */
+function recoveryHints(message: string): string[] {
+   const m = message.toLowerCase();
+   const hints: string[] = [];
+
+   if (m.includes('element not found')) {
+      hints.push('The selector matched nothing — the element may have moved, been renamed, or been restyled.');
+      hints.push('Re-run webview_dom_snapshot to get fresh refs, or use a role+name selector (strategy "role").');
+      hints.push('The interact tool self-heals by text/role when a selector fails; check the result for a self-heal note.');
+   } else if (m.includes('ambiguous') || m.includes('more match')) {
+      hints.push('The selector matched multiple elements — pass `nth` to pick one, or narrow the selector.');
+   } else if (m.includes('timeout') || m.includes('timed out')) {
+      hints.push('The operation timed out — the app may be busy or the condition never became true.');
+      hints.push('Increase the timeout, or wait for a more specific condition with webview_wait_for.');
+   } else if (m.includes('requires') || m.includes('must be')) {
+      hints.push('A required parameter is missing or invalid — check the tool schema for the expected fields.');
+   } else if (m.includes('not available') || m.includes('unavailable')) {
+      hints.push('A capability is unavailable in this webview — ensure the app is connected and the bridge plugin is loaded.');
+   }
+
+   if (hints.length === 0) {
+      hints.push('Inspect the app state with webview_dom_snapshot or a screenshot to understand the current UI.');
+      hints.push('Retry the operation, or break it into smaller steps with tauri_ui(op: "batch").');
+   }
+
+   return hints;
+}
+
+// ============================================================================
 // Base Schema for Window Targeting
 // ============================================================================
 
@@ -260,7 +312,11 @@ export async function interact(options: {
    } catch(error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
 
-      throw new Error(`Interaction failed: ${message}`);
+      throw structuredError(
+         `The "${action}" interaction failed.`,
+         message,
+         recoveryHints(message),
+      );
    }
 }
 
@@ -288,7 +344,7 @@ async function performSwipe(options: SwipeOptions): Promise<string> {
    } catch(error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
 
-      throw new Error(`Swipe failed: ${message}`);
+      throw structuredError('The swipe gesture failed.', message, recoveryHints(message));
    }
 }
 
@@ -356,38 +412,48 @@ export async function keyboard(options: KeyboardOptions): Promise<string> {
       const text = textOrModifiers as string;
 
       if (!selector || text === undefined) {
-         throw new Error('Type action requires both selector and text parameters');
+         throw structuredError(
+            'The type action is missing required parameters.',
+            'A type action needs both a selector (the input to type into) and text (what to type).',
+            ['Provide a `selector` (CSS, XPath, text, ref, or role:role:name).',
+             'Provide `text` — the string to type into the element.'],
+         );
       }
 
       const script = buildTypeScript(selector, text, strategy, nth);
 
-      try {
-         return await executeInWebview(script, windowId, appIdentifier);
-      } catch(error: unknown) {
-         const message = error instanceof Error ? error.message : String(error);
+       try {
+          return await executeInWebview(script, windowId, appIdentifier);
+       } catch(error: unknown) {
+          const message = error instanceof Error ? error.message : String(error);
 
-         throw new Error(`Type action failed: ${message}`);
-      }
-   }
+          throw structuredError('The type action failed.', message, recoveryHints(message));
+       }
+    }
 
-   // For press/down/up actions: key is required, modifiers optional
-   const key = selectorOrKey;
+    // For press/down/up actions: key is required, modifiers optional
+    const key = selectorOrKey;
 
-   const mods = Array.isArray(textOrModifiers) ? textOrModifiers : modifiers;
+    const mods = Array.isArray(textOrModifiers) ? textOrModifiers : modifiers;
 
-   if (!key) {
-      throw new Error(`${action} action requires a key parameter`);
-   }
+    if (!key) {
+       throw structuredError(
+          `The "${action}" keyboard action is missing a key.`,
+          'A key parameter is required for press/down/up actions.',
+          ['Pass a `key` such as "Enter", "Escape", "Tab", or a letter (e.g. "s").',
+           'Add `modifiers` (Control/Alt/Shift/Meta) for shortcut combinations.'],
+       );
+    }
 
-   const script = buildKeyEventScript(action, key, mods || []);
+    const script = buildKeyEventScript(action, key, mods || []);
 
-   try {
-      return await executeInWebview(script, windowId, appIdentifier);
-   } catch(error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
+    try {
+       return await executeInWebview(script, windowId, appIdentifier);
+    } catch(error: unknown) {
+       const message = error instanceof Error ? error.message : String(error);
 
-      throw new Error(`Keyboard action failed: ${message}`);
-   }
+       throw structuredError('The keyboard action failed.', message, recoveryHints(message));
+    }
 }
 
 export interface WaitForOptions {
@@ -409,7 +475,11 @@ export async function waitFor(options: WaitForOptions): Promise<string> {
    } catch(error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
 
-      throw new Error(`Wait failed: ${message}`);
+      throw structuredError(
+         `Waiting for "${type}" did not succeed.`,
+         message,
+         recoveryHints(message),
+      );
    }
 }
 
@@ -458,7 +528,11 @@ export async function executeJavaScript(options: ExecuteJavaScriptOptions): Prom
    } catch(error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
 
-      throw new Error(`JavaScript execution failed: ${message}`);
+      throw structuredError(
+         'JavaScript execution in the webview failed.',
+         message,
+         recoveryHints(message),
+      );
    }
 }
 
@@ -490,7 +564,7 @@ export async function focusElement(options: FocusElementOptions): Promise<string
    } catch(error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
 
-      throw new Error(`Focus failed: ${message}`);
+      throw structuredError('Focusing the element failed.', message, recoveryHints(message));
    }
 }
 
