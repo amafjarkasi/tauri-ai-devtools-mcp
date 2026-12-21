@@ -21,6 +21,7 @@
     "start": "node dist/index.js",
     "test": "vitest run",
     "test:unit": "vitest run --config vitest.config.unit.ts",
+    "test:smoke": "node scripts/smoke-test.mjs",
     "test:e2e": "vitest run --config vitest.config.ts",
     "dev": "tsc --watch",
     "generate:docs": "tsx scripts/generate-tools-docs.ts",

@@ -1145,7 +1145,7 @@
          },
       };
 
-      // Developer shortcut: Alt+Shift+C pins a context comment on the clicked element
+      // Developer shortcut: Ctrl+Alt+Shift+Click pins an inline context comment popover (no window.prompt!)
       document.addEventListener('click', function(e) {
          if (!e.altKey || !e.shiftKey || !e.ctrlKey) {
             return;
@@ -1159,11 +1159,52 @@
          e.stopPropagation();
          var sel = generateUniqueSelector(el);
 
-         var note = window.prompt('MCP Context Comment for ' + sel + ':');
+         var existing = document.querySelector('[data-mcp-comment-popover]');
 
-         if (note) {
-            window.__MCP_COMMENTS__.add({ target: 'element', selector: sel, note: note, author: 'human' });
+         if (existing && existing.parentNode) {
+            existing.parentNode.removeChild(existing);
          }
+
+         var box = document.createElement('div');
+
+         box.setAttribute('data-mcp-comment-popover', 'true');
+         box.style.cssText =
+            'position:fixed;top:' + Math.min(window.innerHeight - 90, Math.max(12, e.clientY + 8)) + 'px;' +
+            'left:' + Math.min(window.innerWidth - 300, Math.max(12, e.clientX + 8)) + 'px;' +
+            'z-index:2147483647;background:#0f172a;color:#e2e8f0;border:1px solid #38bdf8;' +
+            'border-radius:8px;padding:8px;width:280px;box-shadow:0 8px 24px rgba(0,0,0,0.45);' +
+            'font:12px/1.3 system-ui,sans-serif;';
+
+         var label = document.createElement('div');
+
+         label.textContent = 'Note for ' + sel.slice(0, 48);
+         label.style.cssText = 'margin-bottom:6px;color:#94a3b8;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+
+         var input = document.createElement('input');
+
+         input.type = 'text';
+         input.placeholder = 'Describe the issue... (Enter saves, Esc cancels)';
+         input.style.cssText =
+            'width:100%;box-sizing:border-box;padding:6px 8px;border-radius:4px;' +
+            'border:1px solid #334155;background:#1e293b;color:#f8fafc;outline:none;';
+
+         input.addEventListener('keydown', function(ke) {
+            if (ke.key === 'Escape') {
+               if (box.parentNode) { box.parentNode.removeChild(box); }
+            } else if (ke.key === 'Enter') {
+               var val = input.value.trim();
+
+               if (val) {
+                  window.__MCP_COMMENTS__.add({ target: 'element', selector: sel, note: val, author: 'human' });
+               }
+               if (box.parentNode) { box.parentNode.removeChild(box); }
+            }
+         });
+
+         box.appendChild(label);
+         box.appendChild(input);
+         document.body.appendChild(box);
+         input.focus();
       }, true);
    }
 
@@ -1310,14 +1351,29 @@
       function dumpStorage(store) {
          var out = {};
 
-         for (var i = 0; i < store.length; i++) {
-            var k = store.key(i);
-
-            if (k !== null) {
-               out[k] = store.getItem(k);
+         try {
+            if (!store) {
+               return out;
             }
+            for (var i = 0; i < store.length; i++) {
+               var k = store.key(i);
+
+               if (k !== null) {
+                  out[k] = store.getItem(k);
+               }
+            }
+         } catch(e) {
+            // Sandboxed / opaque-origin iframe guard
          }
          return out;
+      }
+
+      function safeReadCookie() {
+         try {
+            return document.cookie || '';
+         } catch(e) {
+            return '';
+         }
       }
 
       window.__MCP_STATE_SNAPSHOTS__ = {
@@ -1327,7 +1383,7 @@
                url: window.location.href,
                localStorage: dumpStorage(window.localStorage),
                sessionStorage: dumpStorage(window.sessionStorage),
-               cookie: document.cookie,
+               cookie: safeReadCookie(),
                savedAt: Date.now(),
             };
             return { saved: true, name: name, keys: Object.keys(stateSnaps[name].localStorage).length };
