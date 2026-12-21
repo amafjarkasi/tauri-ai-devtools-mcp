@@ -82,6 +82,8 @@ export default defineConfig({
                   { text: 'UI Automation', link: '/api/ui-automation' },
                   { text: 'WebView Interaction', link: '/api/webview-interaction' },
                   { text: 'IPC & Plugin', link: '/api/ipc-plugin' },
+                  { text: 'Network, State & Native', link: '/api/network-state-native' },
+                  { text: 'Recording & Diagnostics', link: '/api/recording-diagnostics' },
                ],
             },
          ],

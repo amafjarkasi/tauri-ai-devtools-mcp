@@ -90,5 +90,7 @@ The response includes `name`, `description`, and the full JSON `inputSchema`. If
 - [UI Automation](/api/ui-automation) — windows, sessions, logs, snapshots, element picker
 - [WebView Interaction](/api/webview-interaction) — interact, keyboard, wait, screenshot, JS eval
 - [IPC & Plugin](/api/ipc-plugin) — commands, monitor, events, backend state, hanging calls
+- [Network, State & Native](/api/network-state-native) — mocks, HAR, storage, clock, file drops, dialog mocks, triggers
+- [Recording & Diagnostics](/api/recording-diagnostics) — session recording, debug bundles, audits, PNG diffs, comments
 - [Mobile Development](/api/mobile-development) — devices, ADB reverse/clear, iOS simulators
 - [Prompts (Slash Commands)](/api/prompts) — `/setup`, `/fix-webview-errors`, `/select`
