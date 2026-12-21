@@ -155,9 +155,19 @@
    // =========================================================================
 
    function reportAround(originalFn, thisArg, cmd, args) {
-      var startTime = Date.now();
+      var startTime = Date.now(),
+          callId = String(startTime) + '-' + Math.random().toString(16).slice(2, 8);
+
+      window.__MCP_PENDING_IPC__ = window.__MCP_PENDING_IPC__ || {};
+      window.__MCP_PENDING_IPC__[callId] = {
+         command: cmd,
+         args: args || {},
+         startedAt: startTime,
+         traceId: window.__MCP_TRACE__ ? window.__MCP_TRACE__.currentTraceId : null,
+      };
 
       function reportEvent(result, error, duration) {
+         delete window.__MCP_PENDING_IPC__[callId];
          var reportPromise;
 
          if (!originalInvoke) {
@@ -1810,6 +1820,52 @@
                recording: Boolean(mediaRecorder && mediaRecorder.state === 'recording'),
                chunks: recordedChunks.length,
             };
+         },
+      };
+   }
+   // Layer D: Channel<T> Stream Inspector & Hanging IPC Helper
+   window.__MCP_GET_HANGING_IPC__ = function(thresholdMs) {
+      var limit = typeof thresholdMs === 'number' ? thresholdMs : 3000,
+          now = Date.now(),
+          pending = window.__MCP_PENDING_IPC__ || {},
+          hanging = [];
+
+      Object.keys(pending).forEach(function(id) {
+         var entry = pending[id],
+             elapsed = now - entry.startedAt;
+
+         if (elapsed >= limit) {
+            hanging.push({
+               id: id,
+               command: entry.command,
+               elapsedMs: elapsed,
+               traceId: entry.traceId,
+               args: entry.args,
+            });
+         }
+      });
+      return { thresholdMs: limit, totalPending: Object.keys(pending).length, hanging: hanging };
+   };
+
+   if (!window.__MCP_CHANNEL_STATS__) {
+      var channels = {};
+
+      window.__MCP_CHANNEL_STATS__ = {
+         record: function(name, byteSize) {
+            var now = Date.now(),
+                ch = channels[name] || { name: name, chunks: 0, bytes: 0, startedAt: now, firstChunkAt: now, lastChunkAt: now };
+
+            ch.chunks += 1;
+            ch.bytes += byteSize || 0;
+            ch.lastChunkAt = now;
+            channels[name] = ch;
+         },
+         list: function() {
+            return Object.keys(channels).map(function(k) { return channels[k]; });
+         },
+         clear: function() {
+            channels = {};
+            return { cleared: true };
          },
       };
    }

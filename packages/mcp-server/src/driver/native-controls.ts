@@ -6,6 +6,7 @@ export const NativeControlSchema = z.object({
    action: z.enum([
       'dialog_mock_set', 'dialog_mock_list', 'dialog_mock_clear',
       'deep_link', 'menu_event', 'tray_event',
+      'single_instance', 'global_shortcut', 'updater_mock',
       'clipboard_read', 'clipboard_write',
    ]).describe('Native OS mocking or trigger action.'),
    dialogKind: z.enum([ 'open', 'save', 'ask', 'confirm', 'message' ]).optional()
@@ -16,6 +17,10 @@ export const NativeControlSchema = z.object({
    url: z.string().optional().describe('Deep link URL (for deep_link)'),
    id: z.string().optional().describe('Menu or tray item ID (for menu_event / tray_event)'),
    eventType: z.string().optional().describe('Tray event type e.g. click, double-click (for tray_event)'),
+   shortcut: z.string().optional().describe('Global shortcut string e.g. CommandOrControl+Shift+K'),
+   args: z.array(z.string()).optional().describe('Simulated CLI args (for single_instance)'),
+   updaterState: z.enum([ 'available', 'progress', 'invalid_signature', 'error', 'up_to_date' ]).optional()
+      .describe('Simulated updater state (for updater_mock)'),
    text: z.string().optional().describe('Text to write to system clipboard (for clipboard_write)'),
    appIdentifier: z.union([ z.string(), z.number() ]).optional().describe(
       'App port or bundle ID to target. Defaults to the only connected app or the default app if multiple are connected.'
@@ -53,7 +58,7 @@ async function writeClipboard(text: string): Promise<void> {
 }
 
 export async function nativeControl(options: NativeControlOptions): Promise<string> {
-   const { action, dialogKind, response, persistent, url, id, eventType, text, appIdentifier } = options;
+   const { action, dialogKind, response, persistent, url, id, eventType, shortcut, args, updaterState, text, appIdentifier } = options;
 
    if (action === 'clipboard_read') {
       const content = await readClipboard();
@@ -89,7 +94,7 @@ export async function nativeControl(options: NativeControlOptions): Promise<stri
       command: 'native_trigger',
       args: {
          kind: action,
-         payload: { url, id, eventType },
+         payload: { url, id, eventType, shortcut, args, state: updaterState },
       },
    });
 

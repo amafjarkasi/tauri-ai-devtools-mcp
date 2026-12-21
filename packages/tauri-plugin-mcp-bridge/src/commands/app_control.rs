@@ -235,6 +235,42 @@ pub async fn native_trigger<R: Runtime>(
                 "eventType": event_type
             }))
         }
+        "single_instance" => {
+            let args = payload
+                .get("args")
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!([]));
+            app.emit(
+                "mcp-bridge://single-instance",
+                serde_json::json!({ "args": args }),
+            )
+            .map_err(|e| e.to_string())?;
+            Ok(serde_json::json!({ "triggered": "single_instance", "args": args }))
+        }
+        "global_shortcut" => {
+            let shortcut = payload
+                .get("shortcut")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| "Missing 'shortcut' in payload for global_shortcut trigger".to_string())?;
+            app.emit(
+                "mcp-bridge://global-shortcut",
+                serde_json::json!({ "shortcut": shortcut, "state": "pressed" }),
+            )
+            .map_err(|e| e.to_string())?;
+            Ok(serde_json::json!({ "triggered": "global_shortcut", "shortcut": shortcut }))
+        }
+        "updater_mock" => {
+            let state = payload
+                .get("state")
+                .and_then(|v| v.as_str())
+                .unwrap_or("available");
+            app.emit(
+                "mcp-bridge://updater-mock",
+                serde_json::json!({ "state": state, "payload": payload }),
+            )
+            .map_err(|e| e.to_string())?;
+            Ok(serde_json::json!({ "triggered": "updater_mock", "state": state }))
+        }
         _ => Err(format!("Unknown native trigger kind: {kind}")),
     }
 }

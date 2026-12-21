@@ -14,7 +14,15 @@ export const DiagnosticsExtraSchema = z.object({
       'telemetry',
       'record_sidecar_log',
       'pixel_diff_png',
-   ]).describe('Additional diagnostics & contract verification action.'),
+      'hanging_ipc',
+      'channel_stats',
+      'tauri_doctor',
+      'updater_check',
+      'classify_network_errors',
+      'sql_audit',
+   ]).describe('Additional diagnostics, Tauri v2 doctor, & contract verification action.'),
+   thresholdMs: z.number().int().positive().optional().default(3000).describe('Stale threshold in ms (for hanging_ipc)'),
+   clear: z.boolean().optional().default(false).describe('Clear stats after reading (for channel_stats)'),
    projectDir: z.string().optional().describe('Tauri project root (defaults to cwd, for validate_capabilities)'),
    stackTrace: z.string().optional().describe('Raw JS stack trace (for resolve_stack_trace)'),
    sourceMapPath: z.string().optional().describe('Optional .map file path (for resolve_stack_trace)'),
@@ -98,12 +106,38 @@ export async function validateCapabilities(projectDir: string): Promise<{
             if (perms.some((p) => { return p.includes('shell:allow-execute') || p.includes('fs:allow-all'); })) {
                findings.push({ severity: 'warn', file: full, message: 'Broad shell/fs permission detected — verify least-privilege scoping.' });
             }
+            const corePrefixes = [ 'path:', 'event:', 'window:', 'webview:', 'app:', 'resources:', 'menu:', 'tray:' ];
+
+            for (const perm of perms) {
+               if (corePrefixes.some((cp) => { return perm.startsWith(cp); }) && !perm.startsWith('core:')) {
+                  findings.push({
+                     severity: 'error',
+                     file: full,
+                     message: `Permission "${perm}" is missing the required Tauri v2 "core:" prefix (should be "core:${perm}").`,
+                  });
+               }
+            }
          } catch(e) {
             findings.push({ severity: 'error', file: full, message: `Invalid JSON: ${String(e)}` });
          }
       }
    } else {
       findings.push({ severity: 'info', file: capDir, message: 'No src-tauri/capabilities directory found.' });
+   }
+
+   // Check Cargo.toml for deprecated plugins
+   const cargoPath = join(tauriDir, 'Cargo.toml');
+
+   if (existsSync(cargoPath)) {
+      const cargoText = await readFile(cargoPath, 'utf-8');
+
+      if (cargoText.includes('tauri-plugin-stronghold')) {
+         findings.push({
+            severity: 'warn',
+            file: cargoPath,
+            message: 'tauri-plugin-stronghold is formally deprecated (plugins-workspace#3494). Plan migration to OS keyring or encrypted store.',
+         });
+      }
    }
 
    return {
@@ -229,6 +263,80 @@ export function comparePngChunks(baseBuf: Buffer, currBuf: Buffer): {
    };
 }
 
+export function classifyNetworkEvent(ev: {
+   url?: string; status?: number; error?: string | null; ok?: boolean;
+}): { category: string; hint: string } {
+   const err = (ev.error || '').toLowerCase();
+
+   const status = ev.status ?? 0;
+
+   if (err.includes('csp') || err.includes('content security policy')) {
+      return {
+         category: 'CSP_BLOCKED',
+         hint: 'Add the target origin to app.security.csp connect-src in src-tauri/tauri.conf.json.',
+      };
+   }
+   if (err.includes('timeout') || err.includes('abort')) {
+      return { category: 'TIMEOUT', hint: 'Request aborted or timed out; inspect backend latency or network mocks.' };
+   }
+   if ((ev.url || '').startsWith('asset://') && (status === 403 || status === 404 || status === 0)) {
+      return {
+         category: 'ASSET_SCOPE_DENIED',
+         hint: 'Verify app.security.assetProtocol.enable and scope paths in tauri.conf.json.',
+      };
+   }
+   if (err.includes('cors') || (status === 0 && (ev.url || '').startsWith('http'))) {
+      return {
+         category: 'CORS_FROM_CUSTOM_PROTOCOL',
+         hint: 'Tauri webviews run on tauri://localhost. Route external calls through @tauri-apps/plugin-http or add server CORS headers.',
+      };
+   }
+   if (status >= 500) {
+      return { category: 'HTTP_5XX', hint: 'Upstream server error; check backend logs.' };
+   }
+   if (status >= 400) {
+      return { category: 'HTTP_4XX', hint: 'Client request error; verify payload, auth headers, and URL.' };
+   }
+   return { category: 'UNKNOWN_ERROR', hint: 'Inspect full network response and console logs.' };
+}
+
+export async function checkUpdaterConfig(projectDir: string): Promise<{
+   configured: boolean;
+   findings: string[];
+   endpoints: string[];
+}> {
+   const confPath = join(projectDir, 'src-tauri', 'tauri.conf.json');
+
+   if (!existsSync(confPath)) {
+      return { configured: false, findings: [ 'tauri.conf.json not found' ], endpoints: [] };
+   }
+   const conf = JSON.parse(await readFile(confPath, 'utf-8')) as {
+      plugins?: { updater?: { pubkey?: string; endpoints?: string[] } };
+   };
+
+   const updater = conf.plugins?.updater;
+
+   if (!updater) {
+      return { configured: false, findings: [ 'plugins.updater not configured' ], endpoints: [] };
+   }
+   const findings: string[] = [];
+
+   if (!updater.pubkey || updater.pubkey.trim().length < 20) {
+      findings.push('Missing or invalid updater pubkey — releases will fail with InvalidSignature.');
+   }
+   const endpoints = updater.endpoints ?? [];
+
+   if (endpoints.length === 0) {
+      findings.push('No updater endpoints configured.');
+   }
+   for (const ep of endpoints) {
+      if (!ep.startsWith('https://')) {
+         findings.push(`Insecure updater endpoint (use HTTPS): ${ep}`);
+      }
+   }
+   return { configured: true, findings, endpoints };
+}
+
 export async function diagnosticsExtra(options: DiagnosticsExtraOptions): Promise<string> {
    const { action, windowId, appIdentifier } = options;
 
@@ -339,6 +447,84 @@ export async function diagnosticsExtra(options: DiagnosticsExtraOptions): Promis
             return JSON.stringify({ ...report, savedReport: out });
          }
          return JSON.stringify(report);
+      }
+
+      case 'hanging_ipc': {
+         return await executeInWebview(
+            `return window.__MCP_GET_HANGING_IPC__ ? window.__MCP_GET_HANGING_IPC__(${JSON.stringify(options.thresholdMs ?? 3000)}) : { totalPending: 0, hanging: [] };`,
+            windowId,
+            appIdentifier
+         );
+      }
+
+      case 'channel_stats': {
+         return await executeInWebview(
+            `if (!window.__MCP_CHANNEL_STATS__) return { channels: [] };
+             const data = window.__MCP_CHANNEL_STATS__.list();
+             if (${JSON.stringify(options.clear ?? false)}) window.__MCP_CHANNEL_STATS__.clear();
+             return { channels: data };`,
+            windowId,
+            appIdentifier
+         );
+      }
+
+      case 'tauri_doctor': {
+         const dir = resolve(options.projectDir || process.cwd());
+
+         const caps = await validateCapabilities(dir);
+
+         const updater = await checkUpdaterConfig(dir);
+
+         const checks = {
+            platform: process.platform,
+            nodeVersion: process.version,
+            rustBacktrace: process.env.RUST_BACKTRACE ?? null,
+            linuxWebkitDmabufWorkaround: process.platform === 'linux' ? (process.env.WEBKIT_DISABLE_DMABUF_RENDERER ?? null) : 'n/a',
+            linuxSessionType: process.platform === 'linux' ? (process.env.XDG_SESSION_TYPE ?? null) : 'n/a',
+            capabilitiesOk: caps.ok,
+            capabilityFindings: caps.findings,
+            updater,
+         };
+
+         return JSON.stringify(checks);
+      }
+
+      case 'updater_check': {
+         const dir = resolve(options.projectDir || process.cwd());
+
+         return JSON.stringify(await checkUpdaterConfig(dir));
+      }
+
+      case 'classify_network_errors': {
+         const raw = await executeInWebview(
+            'return window.__MCP_GET_NETWORK_EVENTS__ ? window.__MCP_GET_NETWORK_EVENTS__({ errorsOnly: true, limit: 50 }) : { events: [] };',
+            windowId,
+            appIdentifier
+         );
+
+         const parsed = JSON.parse(raw) as { events?: Array<{ url?: string; method?: string; status?: number; error?: string | null; ok?: boolean }> };
+
+         const classified = (parsed.events ?? []).map((ev) => {
+            return { ...ev, diagnosis: classifyNetworkEvent(ev) };
+         });
+
+         return JSON.stringify({ count: classified.length, errors: classified });
+      }
+
+      case 'sql_audit': {
+         const dir = resolve(options.projectDir || process.cwd());
+
+         const migrationsDir = join(dir, 'src-tauri', 'migrations');
+
+         const migrationFiles = existsSync(migrationsDir)
+            ? (await readdir(migrationsDir)).filter((f) => { return f.endsWith('.sql'); }).sort()
+            : [];
+
+         return JSON.stringify({
+            migrationsDir,
+            migrationCount: migrationFiles.length,
+            migrations: migrationFiles,
+         });
       }
    }
 }
