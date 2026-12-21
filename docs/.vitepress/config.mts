@@ -59,6 +59,7 @@ export default defineConfig({
                text: 'Guides',
                items: [
                   { text: 'Getting Started', link: '/guides/getting-started' },
+                  { text: 'In-Depth Examples', link: '/guides/examples' },
                   { text: 'Flags, Resources & Hooks', link: '/guides/flags-and-resources' },
                   { text: 'CLI Usage', link: '/guides/cli' },
                   { text: 'Agent Skills', link: '/guides/agent-skills' },

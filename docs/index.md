@@ -158,6 +158,7 @@ builder = builder.plugin(
     </div>
     <div class="td-bottom-links">
       <a :href="withBase('/guides/getting-started')">Full setup guide →</a>
+      <a :href="withBase('/guides/examples')">In-depth examples →</a>
       <a :href="withBase('/guides/flags-and-resources')">CLI flags &amp; resources →</a>
       <a :href="withBase('/llms.txt')">Agent-readable llms.txt →</a>
     </div>
