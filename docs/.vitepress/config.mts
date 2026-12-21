@@ -48,9 +48,10 @@ export default defineConfig({
 
       nav: [
          { text: 'Home', link: '/' },
+         { text: 'Features', link: '/guides/features' },
          { text: 'Guides', link: '/guides/getting-started' },
          { text: 'Tools', link: '/api/consolidated-tools' },
-         { text: 'Flags & Resources', link: '/guides/flags-and-resources' },
+         { text: 'Examples', link: '/guides/examples' },
       ],
 
       sidebar: {
@@ -59,6 +60,7 @@ export default defineConfig({
                text: 'Guides',
                items: [
                   { text: 'Getting Started', link: '/guides/getting-started' },
+                  { text: 'Features', link: '/guides/features' },
                   { text: 'In-Depth Examples', link: '/guides/examples' },
                   { text: 'Flags, Resources & Hooks', link: '/guides/flags-and-resources' },
                   { text: 'CLI Usage', link: '/guides/cli' },
