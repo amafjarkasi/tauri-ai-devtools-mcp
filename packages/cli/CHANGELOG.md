@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-21
+
+### Changed
+
+* Bumped to match the server and plugin version; the CLI now targets the
+  consolidated 12-tool server surface.
+
 ## [0.13.3] - 2026-12-03
 
 ### Fixed

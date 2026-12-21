@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-21
+
+### Added
+
+* 12 consolidated domain tools replacing the 33 flat tools (~88% fewer
+  per-turn schema tokens), with the legacy names kept as hidden aliases.
+* Rust backend log capture, stall watchdog, window/lifecycle control, network
+  monitoring and mocking, HAR export/replay, session recording, visual baseline
+  diffing, capability/updater audits, inline element comments, and token-saving
+  output modes (`--compact`, `--format toon`, `fields` projection).
+* MCP resources with subscriptions, `resource_link` offloading, MCP Tasks, and
+  an inline dashboard widget.
+
 ## [0.13.3] - 2026-12-03
 
 ### Security

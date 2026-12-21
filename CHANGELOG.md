@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-21
+
+### Added
+
+* Consolidated the 33 flat tools into 12 domain tools (`tauri_session`,
+  `tauri_window`, `tauri_ui`, `tauri_inspect`, `tauri_eval`, `tauri_logs`,
+  `tauri_ipc`, `tauri_network`, `tauri_state`, `tauri_native`, `tauri_record`,
+  `tauri_diagnose`), cutting per-turn schema tokens by ~88%. The 33 legacy tool
+  names remain callable as hidden aliases.
+* Rust backend visibility: in-memory Rust log ring buffer, automatic panic hook,
+  runtime stall watchdog, optional `log-bridge` and `tracing-bridge` Cargo
+  features, sidecar log forwarding, and cross-platform system logs.
+* Full window, mobile and app lifecycle control (resize, move, show/hide,
+  minimize/maximize, fullscreen, always-on-top, theme, zoom, create window,
+  monitor listing, URL navigation, reload, cache clear, native DevTools toggle,
+  restart/exit, managed `tauri dev` start/stop/logs, mobile bridge actions).
+* IPC and network tooling: command execution, IPC capture with latency stats,
+  hanging-call tracking, `Channel<T>` stream counters, fetch/XHR/WebSocket
+  monitoring, request mocking, W3C trace propagation, CORS/CSP/asset-scope
+  classification, and HAR 1.2 export/replay.
+* Testing and auditing: storage/cookie inspection, storage time-travel
+  snapshots, frozen clock, native dialog mocks, synthetic deep links,
+  menu/tray/shortcut/single-instance triggers, updater mocks, inline element
+  comment popovers, keyframe storyboards, DOM mutation replay, `.webm` video
+  clips, PNG pixel diffing, bundle audits, capability ACL/CSP/deprecation
+  checks, and composite workflows.
+* MCP protocol support: `resources/list` and `resources/subscribe`,
+  `resource_link` offloading for outputs over 12 KB, MCP Tasks,
+  `outputSchema`/`structuredContent`, progressive schema lookup, and an inline
+  dashboard widget.
+* Token efficiency: automatic consecutive duplicate collapsing, cached
+  `list_windows`, `fields` response projection, `--compact`, and `--format toon`.
+
 ## [0.13.3] - 2026-12-03
 
 ### Security

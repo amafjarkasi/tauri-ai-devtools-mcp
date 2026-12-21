@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-21
+
+### Added
+
+* Rust log ring buffer with automatic panic hook and runtime stall watchdog.
+* Optional `log-bridge` and `tracing-bridge` Cargo features for forwarding
+  `log`/`tracing` records into the buffer.
+* Full window, mobile and app lifecycle control commands.
+* `get_backend_state` now advertises `bridge.capabilities`.
+
 ## [0.13.3] - 2026-12-03
 
 ### Security
