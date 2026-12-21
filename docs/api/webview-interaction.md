@@ -1,275 +1,192 @@
 ---
 title: WebView Interaction Tools
-description: Interact with Tauri webview - perform gestures, keyboard input, take screenshots, execute JavaScript, find elements, and inspect CSS styles.
-head:
-  - - meta
-    - name: keywords
-      content: tauri webview, gestures, keyboard input, javascript execution, element finding, css inspection
+description: Interact with Tauri webviews — clicks, form fills, drag-and-drop, keyboard input, wait conditions, screenshots, and JavaScript evaluation.
 ---
 
 # WebView Interaction Tools
 
-Comprehensive tools for interacting with your Tauri application's webview, including gestures, keyboard input, screenshots, and JavaScript execution.
+Tools for driving user interactions, waiting on UI or network state, capturing screenshots, and executing JavaScript inside the Tauri webview.
 
-## webview_interact
+| Operation | Legacy Tool | Summary |
+|---|---|---|
+| `tauri_ui(op: "interact")` | `webview_interact` | Click, double-click, long-press, scroll, swipe, focus, select, check/uncheck, fill forms, drag-and-drop. |
+| `tauri_ui(op: "keyboard")` | `webview_keyboard` | Type text or dispatch key press/down/up events with modifiers. |
+| `tauri_ui(op: "wait")` | `webview_wait_for` | Wait for selectors, disappearances, text, URL, IPC events, network idle, or DOM mutations. |
+| `tauri_ui(op: "batch")` | `dev_lab` | Run a sequence of UI steps in a single round-trip. |
+| `tauri_inspect(op: "screenshot")` | `webview_screenshot` | Capture viewport screenshots as base64 or save to disk. |
+| `tauri_eval(op: "js")` | `webview_execute_js` | Evaluate JavaScript (sync or async) in the webview context. |
 
-Perform various interaction gestures on webview elements.
+---
 
-### Parameters
+## Interact
 
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `action` | string | Yes | Action: 'click', 'double-click', 'long-press', 'scroll', 'swipe', 'focus' |
-| `selector` | string | No | CSS selector or ref ID (e.g., `ref=e3`) for the element to interact with |
-| `x` | number | No | X coordinate for direct coordinate interaction |
-| `y` | number | No | Y coordinate for direct coordinate interaction |
-| `duration` | number | No | Duration in ms (default: 500ms for long-press, 300ms for swipe) |
-| `scrollX` | number | No | Horizontal scroll amount in pixels (positive = right) |
-| `scrollY` | number | No | Vertical scroll amount in pixels (positive = down) |
-| `fromX` | number | No | Starting X coordinate for swipe |
-| `fromY` | number | No | Starting Y coordinate for swipe |
-| `toX` | number | No | Ending X coordinate for swipe |
-| `toY` | number | No | Ending Y coordinate for swipe |
-
-### Example
-
-```javascript
-// Click an element by selector
-{
-  "tool": "webview_interact",
-  "action": "click",
-  "selector": "#submit-button"
-}
-
-// Long press at coordinates
-{
-  "tool": "webview_interact",
-  "action": "long-press",
-  "x": 100,
-  "y": 200,
-  "duration": 1000
-}
-
-// Scroll an element
-{
-  "tool": "webview_interact",
-  "action": "scroll",
-  "selector": ".content-area",
-  "scrollY": 200
-}
-
-// Swipe gesture
-{
-  "tool": "webview_interact",
-  "action": "swipe",
-  "fromX": 200,
-  "fromY": 100,
-  "toX": 200,
-  "toY": 400,
-  "duration": 500
-}
-
-// Focus an element
-{
-  "tool": "webview_interact",
-  "action": "focus",
-  "selector": "#username-input"
-}
-```
-
-## webview_screenshot
-
-Capture a screenshot of the current viewport (visible area) of the webview.
-
-### Parameters
+**Consolidated:** `tauri_ui(op: "interact")` · **Legacy:** `webview_interact`
 
 | Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `format` | string | No | Image format: 'png', 'jpeg' (default: 'jpeg') |
-| `quality` | number | No | JPEG quality 0-100 (default: 80, only for jpeg format) |
-| `filePath` | string | No | File path to save the screenshot to instead of returning base64 |
-| `windowId` | string | No | Window label to target (defaults to 'main') |
-| `maxWidth` | number | No | Maximum width in pixels. Images wider than this will be scaled down proportionally |
-| `allowScreenCapture` | boolean | No | Allow an interactive OS screen-sharing prompt if native and html2canvas capture fail (default: false) |
+|---|---|---|---|
+| `action` | `string` | Yes | `'click'`, `'double-click'`, `'long-press'`, `'scroll'`, `'swipe'`, `'focus'`, `'select_option'`, `'check'`, `'uncheck'`, `'fill_form'`, `'drag_and_drop'`. |
+| `selector` | `string` | No | CSS selector or snapshot ref (e.g., `ref=e3`). |
+| `x`, `y` | `number` | No | Direct viewport coordinates. |
+| `duration` | `number` | No | Duration in ms (default: `500` for `long-press`, `300` for `swipe`). |
+| `scrollX`, `scrollY` | `number` | No | Scroll deltas in pixels (positive = right/down). |
+| `fromX`, `fromY`, `toX`, `toY` | `number` | No | Swipe start/end coordinates. |
+| `value` | `string` | For `select_option` | Option value or label to select. |
+| `targetSelector` | `string` | For `drag_and_drop` | Destination element selector. |
+| `fields` | `object[]` | For `fill_form` | List of `{ selector, value }` pairs to populate in one call. |
+| `windowId` | `string` | No | Target window label (default: `'main'`). |
 
-### Example
-
-```javascript
-// Take a PNG screenshot (returns base64)
+```json
 {
-  "tool": "webview_screenshot",
-  "format": "png"
-}
-
-// Save screenshot to a file
-{
-  "tool": "webview_screenshot",
-  "format": "png",
-  "filePath": "/path/to/screenshot.png"
-}
-
-// Take a screenshot with max width constraint (useful for reducing token usage)
-{
-  "tool": "webview_screenshot",
-  "maxWidth": 800
-}
-
-// Explicitly allow the interactive Screen Capture API fallback
-{
-  "tool": "webview_screenshot",
-  "allowScreenCapture": true
+  "name": "tauri_ui",
+  "arguments": {
+    "op": "interact",
+    "params": {
+      "action": "fill_form",
+      "fields": [
+        { "selector": "#email", "value": "dev@example.com" },
+        { "selector": "#password", "value": "hunter2" }
+      ]
+    }
+  }
 }
 ```
 
-### Response
-
-Returns a base64-encoded image, or if `filePath` is provided, returns the path where the screenshot was saved.
-
-The Screen Capture API fallback is disabled by default because it opens an operating-system permission prompt and may share more than the target webview. Set `allowScreenCapture` only when that interactive fallback is desired.
-
-### Environment Variable
-
-You can set a default `maxWidth` for all screenshots using the `TAURI_MCP_SCREENSHOT_MAX_WIDTH` environment variable. The tool parameter takes precedence over the environment variable.
-
-On macOS, native screenshots may bring a fully occluded Tauri window forward so WKWebView can paint a fresh frame. Set `TAURI_MCP_NO_FOREGROUND=1` to disable that behavior.
-
-```bash
-# Set default max width to 800 pixels
-export TAURI_MCP_SCREENSHOT_MAX_WIDTH=800
-
-# Never foreground the Tauri window for screenshots
-export TAURI_MCP_NO_FOREGROUND=1
+```json
+{
+  "name": "tauri_ui",
+  "arguments": {
+    "op": "interact",
+    "params": {
+      "action": "drag_and_drop",
+      "selector": "#card-1",
+      "targetSelector": "#column-done"
+    }
+  }
+}
 ```
 
-::: tip
-This only captures what is currently visible. Scroll content into view before taking screenshots if you need to capture specific elements.
+---
+
+## Keyboard
+
+**Consolidated:** `tauri_ui(op: "keyboard")` · **Legacy:** `webview_keyboard`
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `action` | `'type' \| 'press' \| 'down' \| 'up'` | Yes | Keyboard event type. |
+| `selector` | `string` | For `type` | CSS selector or snapshot ref to type into. |
+| `text` | `string` | For `type` | Text to input. |
+| `key` | `string` | For `press`/`down`/`up` | Key name (e.g., `'Enter'`, `'Escape'`, `'s'`). |
+| `modifiers` | `string[]` | No | Any of `['Control', 'Alt', 'Shift', 'Meta']`. |
+| `windowId` | `string` | No | Target window label (default: `'main'`). |
+
+```json
+{
+  "name": "tauri_ui",
+  "arguments": {
+    "op": "keyboard",
+    "params": {
+      "action": "press",
+      "key": "s",
+      "modifiers": ["Control"]
+    }
+  }
+}
+```
+
+---
+
+## Wait For
+
+**Consolidated:** `tauri_ui(op: "wait")` · **Legacy:** `webview_wait_for`
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `type` | `string` | Yes | `'selector'`, `'gone'`, `'text'`, `'url'`, `'ipc-event'`, `'network-idle'`, `'dom-mutation'`. |
+| `value` | `string` | Usually | Selector/ref, text substring, URL substring, or IPC event name. |
+| `timeout` | `number` | No | Timeout in ms (default: `5000`). |
+| `windowId` | `string` | No | Target window label (default: `'main'`). |
+
+```json
+{
+  "name": "tauri_ui",
+  "arguments": {
+    "op": "wait",
+    "params": {
+      "type": "network-idle",
+      "timeout": 8000
+    }
+  }
+}
+```
+
+---
+
+## Screenshot
+
+**Consolidated:** `tauri_inspect(op: "screenshot")` · **Legacy:** `webview_screenshot`
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `format` | `'png' \| 'jpeg'` | No | Image format (default: `'jpeg'`). |
+| `quality` | `number` | No | JPEG quality `0`–`100` (default: `80`). |
+| `filePath` | `string` | No | Save screenshot to disk instead of returning base64. |
+| `maxWidth` | `number` | No | Proportionally downscale images wider than this pixel width. |
+| `windowId` | `string` | No | Target window label (default: `'main'`). |
+| `allowScreenCapture` | `boolean` | No | Allow OS screen-sharing fallback if native and `html2canvas` fail (default: `false`). |
+
+```json
+{
+  "name": "tauri_inspect",
+  "arguments": {
+    "op": "screenshot",
+    "params": {
+      "format": "png",
+      "maxWidth": 1000,
+      "filePath": "./tmp/check.png"
+    }
+  }
+}
+```
+
+Environment variables:
+- `TAURI_MCP_SCREENSHOT_MAX_WIDTH` — default `maxWidth` applied when the parameter is omitted.
+- `TAURI_MCP_NO_FOREGROUND=1` — prevents macOS native capture from foregrounding an occluded window.
+
+::: tip Visual regression diffing
+Pair screenshots with `tauri_diagnose(op: "diff_save")`, `diff_baseline`, and `diff_png` (pure-Node PNG pixel diff generator) to catch layout shifts automatically.
 :::
 
-## webview_keyboard
+---
 
-Type text or send keyboard events to the webview.
+## Execute JS
 
-### Parameters
-
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `action` | string | Yes | Action: 'type', 'press', 'down', 'up' |
-| `selector` | string | No | CSS selector or ref ID (e.g., `ref=e3`) for element to type into (required for 'type' action) |
-| `text` | string | No | Text to type (required for 'type' action) |
-| `key` | string | No | Key to press (required for 'press/down/up' actions, e.g., 'Enter', 'Escape') |
-| `modifiers` | string[] | No | Modifier keys: ['Control', 'Alt', 'Shift', 'Meta'] |
-
-### Example
-
-```javascript
-// Type text into an input
-{
-  "tool": "webview_keyboard",
-  "action": "type",
-  "selector": "#username",
-  "text": "Hello World"
-}
-
-// Send keyboard shortcut
-{
-  "tool": "webview_keyboard",
-  "action": "press",
-  "key": "s",
-  "modifiers": ["Control"]
-}
-```
-
-## webview_wait_for
-
-Wait for specific conditions in the webview.
-
-### Parameters
+**Consolidated:** `tauri_eval(op: "js")` · **Legacy:** `webview_execute_js`
 
 | Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `type` | string | Yes | What to wait for: 'selector', 'text', 'ipc-event' |
-| `value` | string | Yes | CSS selector/ref ID, text content, or IPC event name to wait for |
-| `timeout` | number | No | Timeout in milliseconds (default: 5000ms) |
+|---|---|---|---|
+| `script` | `string` | Yes | JavaScript code to run in the webview context. |
+| `args` | `array` | No | Optional arguments passed into the script. |
+| `windowId` | `string` | No | Target window label (default: `'main'`). |
 
-### Example
+Supported forms:
+- **Simple expression**: `document.title`
+- **Multi-statement with return**: `const x = 5; return x * 2;`
+- **Async / await**: `const res = await fetch('/api'); return await res.json();`
+- **IIFE**: `(() => document.querySelectorAll('li').length)()`
 
-```javascript
-// Wait for element to appear
-{
-  "tool": "webview_wait_for",
-  "type": "selector",
-  "value": "#loading-complete",
-  "timeout": 10000
-}
-
-// Wait for text to appear
-{
-  "tool": "webview_wait_for",
-  "type": "text",
-  "value": "Success!"
-}
-```
-
-## webview_execute_js
-
-Execute JavaScript code in the webview context.
-
-### Parameters
-
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `script` | string | Yes | JavaScript code to execute |
-| `args` | array | No | Arguments to pass to the script |
-
-### Script Format
-
-Scripts can be any valid JavaScript. If you need a return value, it must be JSON-serializable:
-
-- **Side effects only**: `console.log('hello')`, `document.body.classList.add('dark')`
-- **Simple expressions**: `document.title`, `5 + 3`, `window.location.href`
-- **Statements with return**: `const x = 5; return x * 2;`
-- **Async operations**: `const res = await fetch('/api'); return await res.json();`
-- **IIFE (Immediately Invoked Function Expression)**: `(() => { return 5; })()`
-
-::: warning Returning Values from Functions
-If you want to return a value from a function, use an IIFE: `(() => { return 5; })()` not `() => { return 5; }`. Bare function definitions are not JSON-serializable and will return `null`.
+::: warning Returning functions & safety mode
+Bare arrow functions (e.g., `() => 5`) are not JSON-serializable and return `null` — wrap them in an IIFE. Running the server with `--no-js-eval` disables `tauri_eval(op: "js")` entirely.
 :::
 
-### Example
-
-```javascript
-// Get page data (simple expression)
+```json
 {
-  "tool": "webview_execute_js",
-  "script": "document.title + ' - ' + window.location.href"
-}
-
-// Async operation
-{
-  "tool": "webview_execute_js",
-  "script": "const res = await fetch('/api/data'); return await res.json();"
-}
-
-// IIFE for complex logic
-{
-  "tool": "webview_execute_js",
-  "script": "(() => { const items = document.querySelectorAll('li'); return items.length; })()"
-}
-```
-
-### Response
-
-Returns the result of the JavaScript execution as a JSON string. Non-serializable values (like functions or DOM elements) will return `null`.
-
-## Common Patterns
-
-### Dismissing the Keyboard
-
-To dismiss the on-screen keyboard, use `webview_execute_js`:
-
-```javascript
-{
-  "tool": "webview_execute_js",
-  "script": "document.activeElement?.blur()"
+  "name": "tauri_eval",
+  "arguments": {
+    "op": "js",
+    "params": {
+      "script": "const res = await fetch('/api/health'); return await res.json();"
+    }
+  }
 }
 ```

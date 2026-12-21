@@ -1,509 +1,212 @@
 ---
 title: UI Automation Tools
-description: Automate Tauri application UI testing - manage sessions, capture screenshots, pick elements, access console logs, and control webview interactions.
-head:
-  - - meta
-    - name: keywords
-      content: tauri ui testing, automation, screenshots, console logs, webview automation
+description: Manage sessions and windows, capture DOM snapshots, read JS/Rust/OS logs, find elements, run accessibility audits, and use the element picker.
 ---
 
-# UI Automation
+# UI Automation Tools
 
-Control and automate your Tauri application's UI. These tools provide comprehensive automation capabilities for testing and interaction, working seamlessly across all platforms (Linux, Windows, macOS).
+Core tools for session management, multi-window control, element discovery, structured DOM snapshots, log streaming, and visual element selection across Windows, macOS, and Linux.
+
+| Operation | Legacy Tool | Summary |
+|---|---|---|
+| `tauri_session(op: "connect")` | `driver_session` | Start, stop, or inspect the bridge session. |
+| `tauri_window(op: "window")` | `manage_window` | List, inspect, resize, move, focus, theme, zoom, or create windows. |
+| `tauri_inspect(op: "find")` | `webview_find_element` | Find elements via CSS, XPath, text, or `ref=`. |
+| `tauri_inspect(op: "snapshot")` | `webview_dom_snapshot` | Capture accessibility or structure YAML snapshots. |
+| `tauri_inspect(op: "select")` | `webview_select_element` | Launch the interactive element picker overlay. |
+| `tauri_inspect(op: "pointed")` | `webview_get_pointed_element` | Read the last element captured via `Alt+Shift+Click`. |
+| `tauri_inspect(op: "a11y_audit")` | — | Run a quick accessibility audit on the active webview. |
+| `tauri_logs(op: "read")` | `read_logs` | Read console, Rust, Android, iOS, or OS logs. |
+
+---
+
+## Session Management
+
+**Consolidated:** `tauri_session(op: "connect")` · **Legacy:** `driver_session`
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `action` | `'start' \| 'stop' \| 'status'` | Yes | Session lifecycle action. |
+| `host` | `string` | No | Remote host address (falls back to `MCP_BRIDGE_HOST` or `TAURI_DEV_HOST`). |
+| `port` | `number` | No | Bridge WebSocket port (default: `9223`, env: `MCP_BRIDGE_PORT`). |
+
+Connection order on `start`:
+1. Try `localhost` first (desktop, emulators, simulators).
+2. Fall back to the configured `host` if provided.
+3. Auto-scan the localhost port range for running apps.
+4. Return gracefully in IPC-only mode if no app is reachable.
+
+```json
+{
+  "name": "tauri_session",
+  "arguments": {
+    "op": "connect",
+    "params": { "action": "start" }
+  }
+}
+```
+
+Checking `action: "status"` returns `connected`, `app`, `identifier` (bundle ID), `host`, and `port`. Use `identifier` to verify you are attached to the intended app before issuing commands.
+
+---
 
 ## Multi-Window Support
 
-All webview tools support targeting specific windows in multi-window applications. Use the optional `windowId` parameter to specify which window to interact with. If not specified, tools default to the "main" window.
+**Consolidated:** `tauri_window(op: "window")` · **Legacy:** `manage_window`
 
-### Discovering Windows
+All webview and inspect operations accept an optional `windowId` (defaults to `'main'`). Supported window actions include `list`, `info`, `resize`, `move`, `focus`, `minimize`, `unminimize`, `maximize`, `unmaximize`, `show`, `hide`, `close`, `fullscreen`, `exit_fullscreen`, `always_on_top`, `not_always_on_top`, `set_theme`, `set_zoom`, and `create`.
 
-Use `manage_window` with `action: "list"` to discover all available windows:
-
-```javascript
-{
-  "tool": "manage_window",
-  "action": "list"
-}
-```
-
-**Response:**
+::: tip Cached window listing
+`list` responses are cached for 3 seconds to avoid redundant bridge round-trips during multi-step workflows.
+:::
 
 ```json
 {
-  "windows": [
-    {
-      "label": "main",
-      "title": "My App",
-      "url": "http://localhost:1420/",
-      "focused": true,
-      "visible": true,
-      "isMain": true
-    },
-    {
-      "label": "settings",
-      "title": "Settings",
-      "url": "http://localhost:1420/settings",
-      "focused": false,
-      "visible": true,
-      "isMain": false
+  "name": "tauri_window",
+  "arguments": {
+    "op": "window",
+    "params": { "action": "list" }
+  }
+}
+```
+
+```json
+{
+  "name": "tauri_window",
+  "arguments": {
+    "op": "window",
+    "params": {
+      "action": "resize",
+      "windowId": "main",
+      "width": 1024,
+      "height": 768,
+      "logical": true
     }
-  ],
-  "defaultWindow": "main",
-  "totalCount": 2
+  }
 }
 ```
 
-### Getting Window Info
+---
 
-Use `action: "info"` to get detailed information about a specific window:
+## Find Element
 
-```javascript
-{
-  "tool": "manage_window",
-  "action": "info",
-  "windowId": "main"
-}
-```
+**Consolidated:** `tauri_inspect(op: "find")` · **Legacy:** `webview_find_element`
 
-**Response:**
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `selector` | `string` | Yes | CSS selector, XPath, text query, or snapshot ref (`ref=e7`). |
+| `strategy` | `'css' \| 'xpath' \| 'text'` | No | Selector strategy (default: `'css'`). |
+| `windowId` | `string` | No | Target window label (default: `'main'`). |
 
 ```json
 {
-  "width": 800,
-  "height": 600,
-  "x": 100,
-  "y": 100,
-  "title": "My App",
-  "focused": true,
-  "visible": true
+  "name": "tauri_inspect",
+  "arguments": {
+    "op": "find",
+    "params": { "selector": "Submit", "strategy": "text" }
+  }
 }
 ```
 
-### Resizing Windows
+---
 
-Use `action: "resize"` to resize a window to specific dimensions:
+## DOM Snapshot
 
-```javascript
-{
-  "tool": "manage_window",
-  "action": "resize",
-  "width": 1024,
-  "height": 768
-}
-```
+**Consolidated:** `tauri_inspect(op: "snapshot")` · **Legacy:** `webview_dom_snapshot`
 
-**Response:**
-
-```json
-{
-  "success": true,
-  "windowLabel": "main",
-  "width": 1024,
-  "height": 768,
-  "logical": true
-}
-```
-
-By default, dimensions are in logical pixels (respects display scaling). Set `logical: false` for physical pixels. The resize will fail if the window has fixed size constraints or is not resizable.
-
-### Targeting a Specific Window
-
-Add `windowId` to any webview tool to target a specific window:
-
-```javascript
-// Execute JavaScript in the settings window
-{
-  "tool": "webview_execute_js",
-  "script": "document.title",
-  "windowId": "settings"
-}
-
-// Take a screenshot of the main window (explicit)
-{
-  "tool": "webview_screenshot",
-  "windowId": "main"
-}
-```
-
-## driver_session
-
-Manage UI automation session lifecycle. Initializes console log capture and prepares the webview for automation. Supports remote device connections via the `host` parameter.
-
-### Parameters
+Returns a compact YAML tree with stable `ref=eN` identifiers for use in subsequent `tauri_ui` calls.
 
 | Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `action` | string | Yes | Action to perform: 'start', 'stop', or 'status' |
-| `host` | string | No | Host address to connect to (e.g., '192.168.1.100'). Falls back to `MCP_BRIDGE_HOST` or `TAURI_DEV_HOST` env vars |
-| `port` | number | No | Port to connect to (default: 9223) |
-
-### Actions
-
-- **`start`** - Start a new session, connecting to the Tauri app
-- **`stop`** - Stop the current session and disconnect
-- **`status`** - Check current connection status without changing state. Returns the app's `identifier` (bundle ID) which can be used to determine if the session is connected to the correct app
-
-### Connection Strategy
-
-When starting a session, the tool uses the following connection strategy:
-
-1. **Try localhost first** - Most reliable for simulators, emulators, and desktop apps
-2. **Fall back to configured host** - If localhost fails and a remote host is configured
-3. **Auto-discover** - Scan port range on localhost for running apps
-4. **Graceful fallback** - Return success message even if no app found (allows IPC-only mode)
-
-### Example
-
-```javascript
-// Start an automation session (default - localhost)
-{
-  "tool": "driver_session",
-  "action": "start"
-}
-
-// Connect to a real iOS device on the network
-{
-  "tool": "driver_session",
-  "action": "start",
-  "host": "192.168.1.100"
-}
-
-// Connect to a specific port
-{
-  "tool": "driver_session",
-  "action": "start",
-  "port": 9225
-}
-
-// Check connection status
-{
-  "tool": "driver_session",
-  "action": "status"
-}
-```
-
-### Response
-
-**Start/Stop:**
-```
-Session started with app: My App (localhost:9223)
-```
-
-**Status:**
-```json
-{
-  "connected": true,
-  "app": "My App",
-  "identifier": "com.example.my-app",
-  "host": "localhost",
-  "port": 9223
-}
-```
-
-The `identifier` field contains the app's bundle ID (e.g., `com.example.my-app`). Use this to verify you're connected to the correct application before reusing an existing session.
-
-> **Note:** The `identifier` field may be `null` if the Tauri app uses an older version of the MCP Bridge plugin that doesn't provide app identification. In this case, you cannot verify the app identity and should start a new session if uncertain.
-
-### Environment Variables
-
-- **`MCP_BRIDGE_HOST`** - Default host when `host` parameter not provided
-- **`TAURI_DEV_HOST`** - Fallback host (same as Tauri CLI uses for mobile dev)
-- **`MCP_BRIDGE_PORT`** - Default port when `port` parameter not provided
-
-### Remote Device Setup
-
-For real iOS/Android devices on the network:
-
-1. Ensure your development machine and device are on the same network
-2. The Tauri plugin binds to `0.0.0.0` by default, allowing remote connections
-3. Use the device's IP address as the `host` parameter
-
-**Android alternative**: Use `adb reverse tcp:9223 tcp:9223` to forward the port, then connect to localhost.
-
-**Note**: No external driver process required.
-
-## webview_find_element
-
-Find UI elements using CSS, XPath, or text selectors.
-
-### Parameters
-
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `selector` | string | Yes | Element selector |
-| `strategy` | string | No | Selector strategy: 'css', 'xpath', 'text' (default: 'css') |
-| `windowId` | string | No | Window label to target (defaults to 'main') |
-
-### Example
-
-```javascript
-// Find a button by CSS selector
-{
-  "tool": "webview_find_element",
-  "selector": "#submit-button",
-  "strategy": "css"
-}
-
-// Find by text content
-{
-  "tool": "webview_find_element",
-  "selector": "Submit",
-  "strategy": "text"
-}
-```
-
-### Response
-
-Returns element information including tag name, text content, and attributes.
-
-## read_logs
-
-Read logs from various sources: webview console logs, Android logcat, iOS simulator logs, or desktop system logs.
-
-### Parameters
-
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `source` | string | Yes | Log source: 'console', 'android', 'ios', 'system' |
-| `lines` | number | No | Number of log lines to retrieve (default: 50) |
-| `filter` | string | No | Regex or keyword to filter logs |
-| `since` | string | No | ISO timestamp to filter logs since |
-| `windowId` | string | No | Window label for console logs (defaults to 'main') |
-
-### Sources
-
-- **`console`** - JavaScript console logs from the webview (requires active session)
-- **`android`** - Android logcat output
-- **`ios`** - iOS simulator logs
-- **`system`** - Desktop system logs (macOS/Linux)
-
-### Example
-
-```javascript
-// Get webview console logs
-{
-  "tool": "read_logs",
-  "source": "console"
-}
-
-// Get console logs matching a pattern
-{
-  "tool": "read_logs",
-  "source": "console",
-  "filter": "error|warning"
-}
-
-// Read Android logcat
-{
-  "tool": "read_logs",
-  "source": "android",
-  "filter": "com.myapp",
-  "lines": 100
-}
-
-// Read system logs
-{
-  "tool": "read_logs",
-  "source": "system",
-  "lines": 50
-}
-```
-
-### Response
-
-Returns log entries from the specified source with timestamps and log levels.
-
-## webview_dom_snapshot
-
-Get a structured DOM snapshot of a Tauri app's webview for AI consumption.
-
-### Parameters
-
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `type` | `'accessibility'` \| `'structure'` | Yes | Snapshot type |
-| `selector` | string | No | CSS selector to scope the snapshot |
-| `windowId` | string | No | Window label to target |
-| `appIdentifier` | string \| number | No | App identifier |
-
-### Snapshot Types
-
-**`accessibility`** - Uses aria-api for comprehensive, spec-compliant accessibility computation:
-- WAI-ARIA 1.3 role computation
-- Accessible names and descriptions
-- ARIA states (disabled, expanded, checked, etc.)
-- Best for understanding UI semantics and finding interactive elements
-
-**`structure`** - DOM structure tree with:
-- Element tag names
-- Element IDs (if present)
-- CSS classes (if present)
-- `data-testid` attributes (if present)
-- Best for understanding page layout and debugging CSS selectors
-
-### Accessibility Snapshot Format
+|---|---|---|---|
+| `type` | `'accessibility' \| 'structure'` | Yes | WAI-ARIA 1.3 accessibility tree or tag/id/class structure tree. |
+| `selector` | `string` | No | CSS selector to scope the snapshot to a subtree. |
+| `interactiveOnly` | `boolean` | No | Filter to interactive elements to save tokens (default: `true`). |
+| `maxDepth` | `number` | No | Maximum tree depth to serialize. |
+| `diff` | `boolean` | No | Return only changes since the previous snapshot. |
+| `windowId` | `string` | No | Target window label (default: `'main'`). |
 
 ```yaml
-- heading "Page Title" [level=1] [ref=e0]:
-- navigation [ref=e1]:
-  - list [ref=e2]:
-    - listitem [ref=e3]:
-      - link "Home" [ref=e4]
-- main [ref=e5]:
-  - button "Submit" [disabled] [ref=e6]
-  - textbox "Enter name" [ref=e7]
+- heading "Page Title" [level=1] [ref=e0]
+- main [ref=e1]:
+  - textbox "Enter name" [ref=e2]
+  - button "Submit" [disabled] [ref=e3]
 ```
 
-### Structure Snapshot Format
-
-```yaml
-- body [ref=e0]:
-  - div#app.container [ref=e1]:
-    - header.header [ref=e2]:
-      - nav.nav-menu [ref=e3]
-    - main.content [ref=e4]:
-      - form#login-form [ref=e5] [data-testid=login]:
-        - input#username [ref=e6]
-        - button.btn.btn-primary [ref=e7]
-```
-
-### Element References
-
-Each element includes a `ref` attribute (e.g., `[ref=e0]`) that can be used with other webview tools to target that specific element. Simply pass the ref ID as the `selector` parameter:
-
-```javascript
-// First, get a snapshot to see available refs
-{ "tool": "webview_dom_snapshot", "type": "accessibility" }
-
-// Then use a ref to interact with an element
-{ "tool": "webview_interact", "action": "click", "selector": "ref=e7" }
-
-// Or type into an input
-{ "tool": "webview_keyboard", "action": "type", "selector": "ref=e6", "text": "hello" }
-```
-
-Refs work with: `webview_interact`, `webview_keyboard`, `webview_find_element`, and `webview_wait_for`.
-
-::: warning
-Refs are regenerated each time you call `webview_dom_snapshot`. If the DOM changes significantly, run a new snapshot to get updated refs.
+::: warning Ref lifetime
+Refs (`ref=e0`, `ref=e1`, ...) are regenerated on every snapshot call. Take a fresh snapshot after major DOM updates.
 :::
 
-### Example
+---
 
-```javascript
-// Accessibility snapshot of entire page
-{
-  "tool": "webview_dom_snapshot",
-  "type": "accessibility"
-}
+## Read Logs
 
-// Structure snapshot of a specific component
-{
-  "tool": "webview_dom_snapshot",
-  "type": "structure",
-  "selector": ".login-form"
-}
-```
+**Consolidated:** `tauri_logs(op: "read")` · **Legacy:** `read_logs`
 
-### Scoped Snapshots
-
-Use the `selector` parameter to snapshot a subtree. If the selector matches multiple elements, each match is returned as a separate labeled snapshot.
-
-### Response
-
-Returns a YAML-formatted tree with:
-- **Accessibility type**: Element roles, accessible names, ARIA states, ref IDs
-- **Structure type**: Tag names, IDs, CSS classes, data-testid attributes, ref IDs
-- Metadata footer with generation timestamp and element count
-
-## webview_select_element
-
-Activate a visual element picker overlay in the Tauri app. The user sees a blue highlight following their cursor and can click to select an element. The tool returns rich metadata about the selected element plus a cropped screenshot of it.
-
-This is useful when you want the user to **point out** a specific UI element so you can discuss it, debug it, or make changes to it.
-
-::: tip Slash Command
-You can also use the `/select` slash command for a guided element selection workflow. See [Prompts](/api/prompts) for details.
-:::
-
-### Parameters
+Reads webview console logs, Rust backend logs (ring buffer, cap 1,000, including panics), combined logs, mobile logs, and OS logs. Consecutive duplicate lines are automatically collapsed (`×N`).
 
 | Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `timeout` | number | No | Timeout in ms for user to pick an element (5000–120000, default: 60000) |
-| `windowId` | string | No | Window label to target (defaults to 'main') |
-| `appIdentifier` | string \| number | No | App identifier for multi-app setups |
+|---|---|---|---|
+| `source` | `'console' \| 'rust' \| 'all' \| 'android' \| 'ios' \| 'system'` | Yes | Log source to read. |
+| `lines` | `number` | No | Number of lines to return (default: `50`). |
+| `filter` | `string` | No | Keyword or regex filter. |
+| `since` | `string` | No | ISO timestamp lower bound. |
+| `windowId` | `string` | No | Target window for `console` logs (default: `'main'`). |
 
-### Example
+`system` uses `Get-WinEvent` on Windows, `journalctl` on Linux, and `log show` on macOS.
 
-```javascript
-// Activate the element picker with default timeout
+```json
 {
-  "tool": "webview_select_element"
-}
-
-// Activate with a longer timeout
-{
-  "tool": "webview_select_element",
-  "timeout": 120000
+  "name": "tauri_logs",
+  "arguments": {
+    "op": "read",
+    "params": {
+      "source": "all",
+      "filter": "error|panic|warn",
+      "lines": 100
+    }
+  }
 }
 ```
 
-### Response
+For post-processing repeated output or resolving minified stack frames, use `tauri_logs(op: "dedup")` and `tauri_logs(op: "stack")`.
 
-Returns two content items:
+---
 
-1. **Text** — Formatted element metadata including:
-   - Tag name, ID, classes
-   - CSS selector and XPath
-   - Bounding rect (position and dimensions)
-   - HTML attributes
-   - Text content (truncated to 200 characters)
-   - Computed CSS styles
-   - Parent chain (tag, id, classes, dimensions for each ancestor)
+## Element Picker
 
-2. **Image** — A cropped PNG screenshot of just the selected element.
+**Consolidated:** `tauri_inspect(op: "select")` · **Legacy:** `webview_select_element`
 
-If the user presses **Escape** or clicks the **X** button, the tool returns a cancellation message.
-
-### How It Works
-
-1. A translucent blue overlay appears in the Tauri app
-2. As the user moves their cursor, elements are highlighted with a blue outline
-3. The user clicks an element to select it
-4. The overlay is removed and metadata + screenshot are returned
-5. The user can cancel by pressing Escape or clicking the close button
-
-## webview_get_pointed_element
-
-Retrieve element metadata for an element the user previously pointed at via **Alt+Shift+Click** in the Tauri app. This is the passive counterpart to `webview_select_element` — the user can Alt+Shift+Click elements at any time while using the app, and then later the agent can retrieve the metadata.
-
-### Parameters
+Displays a translucent overlay in the running app. Moving the cursor highlights elements; clicking sends rich metadata (tag, ID, classes, CSS selector, XPath, bounding rect, attributes, computed styles, parent chain) plus a cropped PNG screenshot. Press **Escape** or click **X** to cancel.
 
 | Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `windowId` | string | No | Window label to target (defaults to 'main') |
-| `appIdentifier` | string \| number | No | App identifier for multi-app setups |
+|---|---|---|---|
+| `timeout` | `number` | No | Picker timeout in ms (`5000`–`120000`, default: `60000`). |
+| `windowId` | `string` | No | Target window label (default: `'main'`). |
 
-### Example
+---
 
-```javascript
-// Get the element the user Alt+Shift+Clicked
+## Pointed Element
+
+**Consolidated:** `tauri_inspect(op: "pointed")` · **Legacy:** `webview_get_pointed_element`
+
+Retrieves metadata and a cropped screenshot for the last element the user **Alt+Shift+Click**ed in the running app.
+
+For inline pinned notes, the user can **Ctrl+Alt+Shift+Click** any element to open an inline floating comment popover (no browser `prompt()` dialog) and read the queue via `tauri_diagnose(op: "comments")`.
+
+---
+
+## Accessibility Audit
+
+**Consolidated:** `tauri_inspect(op: "a11y_audit")`
+
+Runs an automated in-page accessibility check covering missing accessible names, contrast/label warnings, heading order, and ARIA issues.
+
+```json
 {
-  "tool": "webview_get_pointed_element"
+  "name": "tauri_inspect",
+  "arguments": {
+    "op": "a11y_audit",
+    "params": { "windowId": "main" }
+  }
 }
 ```
-
-### Response
-
-If the user has Alt+Shift+Clicked an element, returns the same content as `webview_select_element`:
-
-1. **Text** — Formatted element metadata (tag, id, classes, selector, styles, parent chain, etc.)
-2. **Image** — A cropped PNG screenshot of the element.
-
-If no element has been pointed, returns an instruction message telling the user to Alt+Shift+Click an element first.
-
-::: tip When to Use Which
-- **`webview_select_element`** — The agent initiates the picker. Best when the AI wants to ask the user to select something.
-- **`webview_get_pointed_element`** — The user initiates the selection. Best when the user says "look at this element I pointed at".
-:::
