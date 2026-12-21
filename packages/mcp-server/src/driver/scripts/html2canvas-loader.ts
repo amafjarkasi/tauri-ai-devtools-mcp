@@ -62,37 +62,64 @@ export const HTML2CANVAS_OPTIONS_SCRIPT = `{
 /**
  * Build a script that captures a screenshot using html2canvas.
  * Assumes html2canvas is already loaded (either via script manager or inline).
+ *
+ * @param selector - Optional CSS selector / ref to scope the capture to a
+ *   single element (e.g. a dialog or card) instead of the full viewport.
  */
-export function buildScreenshotCaptureScript(format: 'png' | 'jpeg', quality: number): string {
+export function buildScreenshotCaptureScript(
+   format: 'png' | 'jpeg',
+   quality: number,
+   selector?: string
+): string {
    // Note: This script is wrapped by executeAsyncInWebview, so we don't need an IIFE
+   const targetSelector = selector ? JSON.stringify(selector) : 'null';
    return `
       ${HTML2CANVAS_RESOLVER_SCRIPT}
 
-      // Render the document, but crop the output to the visible viewport. Without
-      // explicit bounds html2canvas allocates a canvas for the full scrollable
-      // document, which is both inconsistent with the native implementations and
-      // can time out on long pages.
-      const element = document.documentElement;
-      if (!element) {
-         throw new Error('document.documentElement is null');
+      // When a selector is given, capture just that element's bounding box;
+      // otherwise crop to the visible viewport. Without explicit bounds
+      // html2canvas allocates a canvas for the full scrollable document, which
+      // is inconsistent with the native implementations and can time out.
+      const targetSelector = ${targetSelector};
+      let element = document.documentElement;
+      let cropX, cropY, cropW, cropH;
+
+      if (targetSelector && window.__MCP__ && window.__MCP__.resolveAll) {
+         const matches = window.__MCP__.resolveAll(targetSelector, 'css');
+         if (matches.length > 0) {
+            element = matches[0];
+            const rect = element.getBoundingClientRect();
+            cropX = rect.left + (window.scrollX || 0);
+            cropY = rect.top + (window.scrollY || 0);
+            cropW = Math.max(1, Math.round(rect.width));
+            cropH = Math.max(1, Math.round(rect.height));
+         }
       }
 
-      const viewportWidth = Math.max(element.clientWidth, window.innerWidth || 0);
-      const viewportHeight = Math.max(element.clientHeight, window.innerHeight || 0);
-      const viewportX = window.scrollX || window.pageXOffset || 0;
-      const viewportY = window.scrollY || window.pageYOffset || 0;
+      if (!element) {
+         throw new Error('capture target element is null');
+      }
 
-      // Capture the webview
+      if (cropW === undefined) {
+         const viewportWidth = Math.max(element.clientWidth, window.innerWidth || 0);
+         const viewportHeight = Math.max(element.clientHeight, window.innerHeight || 0);
+         cropX = window.scrollX || window.pageXOffset || 0;
+         cropY = window.scrollY || window.pageYOffset || 0;
+         cropW = viewportWidth;
+         cropH = viewportHeight;
+      }
+
+      // Capture the element (or viewport)
       const canvas = await html2canvasFn(element, {
          ...${HTML2CANVAS_OPTIONS_SCRIPT},
-         x: viewportX,
-         y: viewportY,
-         width: viewportWidth,
-         height: viewportHeight,
-         windowWidth: viewportWidth,
-         windowHeight: viewportHeight,
-         scrollX: viewportX,
-         scrollY: viewportY,
+         x: cropX,
+         y: cropY,
+         width: cropW,
+         height: cropH,
+         windowWidth: cropW,
+         windowHeight: cropH,
+         scrollX: cropX,
+         scrollY: cropY,
       });
       if (!canvas) {
          throw new Error('html2canvas returned null canvas');
@@ -114,7 +141,11 @@ export function buildScreenshotCaptureScript(format: 'png' | 'jpeg', quality: nu
  * Build a script that injects html2canvas and captures a screenshot.
  * This is the legacy function that inlines the library - kept for fallback.
  */
-export function buildScreenshotScript(format: 'png' | 'jpeg', quality: number): string {
+export function buildScreenshotScript(
+   format: 'png' | 'jpeg',
+   quality: number,
+   selector?: string
+): string {
    const html2canvas = getHtml2CanvasSource();
 
    // Note: This script is wrapped by executeAsyncInWebview, so we don't need an IIFE
@@ -127,7 +158,7 @@ export function buildScreenshotScript(format: 'png' | 'jpeg', quality: number): 
             // After loading, html2canvas should be on globalThis/self/window
          }
 
-         ${buildScreenshotCaptureScript(format, quality)}
+         ${buildScreenshotCaptureScript(format, quality, selector)}
       } catch (screenshotError) {
          // Re-throw with more context
          throw new Error('Screenshot capture failed: ' + (screenshotError.message || String(screenshotError)));

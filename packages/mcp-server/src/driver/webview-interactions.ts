@@ -100,6 +100,10 @@ export const ScreenshotSchema = WindowTargetSchema.extend({
    allowScreenCapture: z.boolean().optional().default(false).describe(
       'Allow an interactive OS screen-sharing permission prompt if native and html2canvas capture fail'
    ),
+   selector: z.string().optional().describe(
+      'Optional CSS selector or ref to scope the capture to a single element ' +
+      '(e.g. a dialog or card) instead of the full viewport. Uses html2canvas.'
+   ),
 });
 
 export const KeyboardSchema = WindowTargetSchema.extend({
@@ -281,6 +285,7 @@ export interface ScreenshotOptions {
    appIdentifier?: string | number;
    maxWidth?: number;
    allowScreenCapture?: boolean;
+   selector?: string;
 }
 
 export interface ScreenshotFileResult {
@@ -289,11 +294,11 @@ export interface ScreenshotFileResult {
 }
 
 export async function screenshot(options: ScreenshotOptions = {}): Promise<ScreenshotResult | ScreenshotFileResult> {
-   const { quality, format = 'jpeg', windowId, filePath, appIdentifier, maxWidth, allowScreenCapture } = options;
+   const { quality, format = 'jpeg', windowId, filePath, appIdentifier, maxWidth, allowScreenCapture, selector } = options;
 
    // Use the native screenshot function from webview-executor
    const result = await captureScreenshot({
-      format, quality, windowId, appIdentifier, maxWidth, allowScreenCapture,
+      format, quality, windowId, appIdentifier, maxWidth, allowScreenCapture, selector,
    });
 
    // If filePath is provided, write to file instead of returning base64

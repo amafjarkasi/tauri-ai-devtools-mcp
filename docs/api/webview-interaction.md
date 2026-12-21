@@ -171,6 +171,7 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
 | `maxWidth` | `number` | No | Proportionally downscale images wider than this pixel width. |
 | `windowId` | `string` | No | Target window label (default: `'main'`). |
 | `allowScreenCapture` | `boolean` | No | Allow OS screen-sharing fallback if native and `html2canvas` fail (default: `false`). |
+| `selector` | `string` | No | Scope the capture to a single element (e.g. a dialog or card) instead of the full viewport. Uses `html2canvas`. |
 
 ```json
 {
@@ -181,6 +182,22 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
       "format": "png",
       "maxWidth": 1000,
       "filePath": "./tmp/check.png"
+    }
+  }
+}
+```
+
+Capture just a dialog or card instead of the whole viewport:
+
+```json
+{
+  "name": "tauri_inspect",
+  "arguments": {
+    "op": "screenshot",
+    "params": {
+      "format": "png",
+      "selector": "[role='dialog']",
+      "filePath": "./tmp/dialog.png"
     }
   }
 }

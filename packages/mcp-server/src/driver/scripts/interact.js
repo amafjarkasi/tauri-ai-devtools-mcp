@@ -59,7 +59,9 @@
    let element = null;
    let targetX, targetY;
 
-   // Helper for React/Vue/Svelte-compatible native value assignment
+   // Helper for React/Vue/Svelte-compatible native value assignment. Uses the
+   // native prototype setter (bypasses React's value tracker), resets the
+   // tracker so React detects the change, and dispatches a proper InputEvent.
    function setNativeValue(el, val) {
       var proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
       var desc = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
@@ -68,7 +70,9 @@
       } else {
          el.value = val;
       }
-      el.dispatchEvent(new Event('input', { bubbles: true }));
+      if (el._valueTracker) el._valueTracker.setValue('');
+      var inputType = val === '' ? 'deleteContentBackward' : 'insertText';
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: inputType, data: val }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
    }
 

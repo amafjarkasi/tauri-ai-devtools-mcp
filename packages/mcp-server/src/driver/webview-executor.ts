@@ -538,6 +538,8 @@ export interface CaptureScreenshotOptions {
    appIdentifier?: string | number;
    maxWidth?: number;
    allowScreenCapture?: boolean;
+   /** Optional CSS selector / ref to scope the capture to one element. */
+   selector?: string;
 }
 
 /**
@@ -548,7 +550,8 @@ async function prepareHtml2canvasScript(
    format: 'png' | 'jpeg',
    quality: number,
    windowId?: string,
-   appIdentifier?: string | number
+   appIdentifier?: string | number,
+   selector?: string
 ): Promise<string> {
    try {
       // Check if html2canvas is already registered
@@ -562,10 +565,10 @@ async function prepareHtml2canvasScript(
       }
 
       // Use the capture-only script since html2canvas is now registered
-      return buildScreenshotCaptureScript(format, quality);
+      return buildScreenshotCaptureScript(format, quality, selector);
    } catch{
       // Script manager not available, fall back to inline injection
-      return buildScreenshotScript(format, quality);
+      return buildScreenshotScript(format, quality, selector);
    }
 }
 
@@ -641,23 +644,27 @@ async function captureNativeScreenshot(options: {
  */
 export async function captureScreenshot(options: CaptureScreenshotOptions = {}): Promise<ScreenshotResult> {
    const {
-      format = 'jpeg', quality = 80, windowId, appIdentifier, maxWidth, allowScreenCapture = false,
+      format = 'jpeg', quality = 80, windowId, appIdentifier, maxWidth, allowScreenCapture = false, selector,
    } = options;
 
    let nativeErrorMsg = 'Native screenshot unavailable';
 
-   try {
-      return await captureNativeScreenshot({ format, quality, windowId, appIdentifier, maxWidth });
-   } catch(nativeError: unknown) {
-      // Log the native error for debugging, then fall back
-      nativeErrorMsg = nativeError instanceof Error ? nativeError.message : String(nativeError);
+   // Element-scoped captures always go through html2canvas (the native path
+   // captures the whole viewport and cannot crop to a single element).
+   if (!selector) {
+      try {
+         return await captureNativeScreenshot({ format, quality, windowId, appIdentifier, maxWidth });
+      } catch(nativeError: unknown) {
+         // Log the native error for debugging, then fall back
+         nativeErrorMsg = nativeError instanceof Error ? nativeError.message : String(nativeError);
 
-      driverLogger.error(`Native screenshot failed: ${nativeErrorMsg}, falling back to html2canvas`);
+         driverLogger.error(`Native screenshot failed: ${nativeErrorMsg}, falling back to html2canvas`);
+      }
    }
 
    // Fallback 1: Use html2canvas library for high-quality DOM rendering
    // Try to use the script manager to register html2canvas for persistence
-   const html2canvasScript = await prepareHtml2canvasScript(format, quality, windowId, appIdentifier);
+   const html2canvasScript = await prepareHtml2canvasScript(format, quality, windowId, appIdentifier, selector);
 
    // Fallback: Try Screen Capture API if available
    // Note: This script is wrapped by executeAsyncInWebview, so we don't need an IIFE

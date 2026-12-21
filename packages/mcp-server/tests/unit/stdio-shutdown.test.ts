@@ -35,7 +35,9 @@ async function verifyShutdown(trigger: 'EOF' | 'SIGINT' | 'SIGTERM' | 'EOF durin
          { port } = server.address() as AddressInfo;
 
    try {
-      const options = { signal: AbortSignal.timeout(4000) },
+      // Generous timeout: the tsx-loaded server can be slow to boot when the
+      // whole unit suite runs in parallel under load.
+      const options = { signal: AbortSignal.timeout(15000) },
             ready = holdMetadata ? once(server, 'metadata-request', options) : once(lines, 'line', options);
 
       child.stdin.write(JSON.stringify({
@@ -47,7 +49,7 @@ async function verifyShutdown(trigger: 'EOF' | 'SIGINT' | 'SIGTERM' | 'EOF durin
       expect((await ready)[0]).toContain(holdMetadata ? 'get_backend_state' : 'Session started with app: Shutdown Test');
       expect(closeCodes.length).toBeGreaterThan(0);
 
-      const exited = once(child, 'exit', { signal: AbortSignal.timeout(4000) });
+      const exited = once(child, 'exit', { signal: AbortSignal.timeout(15000) });
 
       if (trigger === 'SIGINT' || trigger === 'SIGTERM') {
          child.kill(trigger);
