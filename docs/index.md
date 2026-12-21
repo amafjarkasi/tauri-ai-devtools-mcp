@@ -24,50 +24,46 @@ async function copyInstall() {
 </script>
 
 <div class="td-page">
-  <!-- Asymmetric Hero -->
-  <section class="td-hero">
-    <div class="td-hero-copy">
-      <div class="td-eyebrow">
-        <span class="td-dot"></span>
-        MCP server &amp; Rust bridge · Tauri v2
-      </div>
-      <h1 class="td-title">Control your Tauri app from any AI agent.</h1>
-      <p class="td-lead">
-        Inspect live UI, read JS and Rust logs, track hanging IPC calls, mock network responses,
-        and record sessions over a local WebSocket — with no Playwright or Selenium.
-      </p>
-      <div class="td-actions">
-        <a class="td-btn-primary" :href="withBase('/guides/getting-started')">Get started</a>
-        <a class="td-btn-secondary" :href="withBase('/api/consolidated-tools')">Browse 12 tools</a>
-      </div>
-      <button class="td-copy-bar" @click="copyInstall" title="Copy clone command">
-        <span class="td-prompt">$</span>
-        <code>{{ installCmd }}</code>
-        <span class="td-copy-label">{{ copied ? 'Copied' : 'Copy' }}</span>
-      </button>
-    </div>
-
-    <div class="td-terminal" aria-label="Example MCP tool call">
-      <div class="td-term-bar">
-        <span class="td-term-dots"><i></i><i></i><i></i></span>
-        <span class="td-term-title">mcp · stdio</span>
-        <span class="td-term-badge">12 tools · ~1.7k tok</span>
-      </div>
-      <pre class="td-term-body">
-        <span class="t-dim">// 1. Audit config, capabilities and engine</span>
-        <span class="t-key">call</span> <span class="t-fn">tauri_diagnose</span> op doctor
-        <span class="t-dim">-&gt;</span> capabilitiesOk true
-        <span class="t-blank"></span>
-        <span class="t-dim">// 2. Catch stalled invoke calls</span>
-        <span class="t-key">call</span> <span class="t-fn">tauri_ipc</span> op hanging
-        <span class="t-dim">-&gt;</span> totalPending 0
-        <span class="t-blank"></span>
-        <span class="t-dim">// 3. Inspect Rust panics and JS errors together</span>
-        <span class="t-key">call</span> <span class="t-fn">tauri_logs</span> op read
-        <span class="t-dim">-&gt;</span> 0 errors deduplicated
-      </pre>
-    </div>
-  </section>
+<section class="td-hero">
+<div class="td-hero-copy">
+<div class="td-eyebrow">
+<span class="td-dot"></span>
+MCP server &amp; Rust bridge · Tauri v2
+</div>
+<h1 class="td-title">Control your Tauri app from any AI agent.</h1>
+<p class="td-lead">
+Inspect live UI, read JS and Rust logs, track hanging IPC calls, mock network responses,
+and record sessions over a local WebSocket — with no Playwright or Selenium.
+</p>
+<div class="td-actions">
+<a class="td-btn-primary" :href="withBase('/guides/getting-started')">Get started</a>
+<a class="td-btn-secondary" :href="withBase('/api/consolidated-tools')">Browse 12 tools</a>
+</div>
+<button class="td-copy-bar" @click="copyInstall" title="Copy clone command">
+<span class="td-prompt">$</span>
+<code>{{ installCmd }}</code>
+<span class="td-copy-label">{{ copied ? 'Copied' : 'Copy' }}</span>
+</button>
+</div>
+<div class="td-terminal" aria-label="Example MCP tool call">
+<div class="td-term-bar">
+<span class="td-term-dots"><i></i><i></i><i></i></span>
+<span class="td-term-title">mcp · stdio</span>
+<span class="td-term-badge">12 tools · ~1.7k tok</span>
+</div>
+<pre class="td-term-body"><span class="t-dim">// 1. Audit config, capabilities and engine</span>
+<span class="t-key">call</span> <span class="t-fn">tauri_diagnose</span> op doctor
+<span class="t-dim">-&gt;</span> capabilitiesOk true
+<span class="t-blank"></span>
+<span class="t-dim">// 2. Catch stalled invoke calls</span>
+<span class="t-key">call</span> <span class="t-fn">tauri_ipc</span> op hanging
+<span class="t-dim">-&gt;</span> totalPending 0
+<span class="t-blank"></span>
+<span class="t-dim">// 3. Inspect Rust panics and JS errors together</span>
+<span class="t-key">call</span> <span class="t-fn">tauri_logs</span> op read
+<span class="t-dim">-&gt;</span> 0 errors deduplicated</pre>
+</div>
+</section>
 
   <!-- Numbers Strip -->
   <section class="td-stats">
