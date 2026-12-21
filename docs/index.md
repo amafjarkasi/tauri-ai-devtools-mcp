@@ -53,16 +53,14 @@ async function copyInstall() {
         <span class="td-term-title">mcp · stdio</span>
         <span class="td-term-badge">12 tools · ~1.7k tok</span>
       </div>
-      <pre class="td-term-body"><span class="t-dim">// 1. Audit config, capabilities &amp; engine</span>
+      <pre v-pre class="td-term-body"><span class="t-dim">// 1. Audit config, capabilities &amp; engine</span>
 <span class="t-key">call</span> <span class="t-fn">tauri_diagnose</span>({ op: <span class="t-str">"doctor"</span> })
 <span class="t-dim">→</span> capabilitiesOk: <span class="t-ok">true</span>
   findings: [warn] security.csp is unset
-
-<span class="t-dim">// 2. Catch stalled invoke() calls</span>
+<span class="t-blank"></span><span class="t-dim">// 2. Catch stalled invoke() calls</span>
 <span class="t-key">call</span> <span class="t-fn">tauri_ipc</span>({ op: <span class="t-str">"hanging"</span>, params: { thresholdMs: <span class="t-num">3000</span> } })
 <span class="t-dim">→</span> totalPending: <span class="t-num">0</span>, hanging: []
-
-<span class="t-dim">// 3. Inspect Rust panics + JS errors together</span>
+<span class="t-blank"></span><span class="t-dim">// 3. Inspect Rust panics + JS errors together</span>
 <span class="t-key">call</span> <span class="t-fn">tauri_logs</span>({ op: <span class="t-str">"read"</span>, params: { source: <span class="t-str">"all"</span> } })
 <span class="t-dim">→</span> <span class="t-ok">0 errors</span> · deduplicated ×14</pre>
     </div>

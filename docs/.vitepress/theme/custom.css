@@ -332,6 +332,7 @@ html:not(.dark) .VPNavBar {
 .td-term-body .t-str { color: #fbbf24; }
 .td-term-body .t-num { color: #c4b5fd; }
 .td-term-body .t-ok  { color: #4ade80; }
+.td-term-body .t-blank { display: block; height: 0.7em; }
 
 /* Metrics strip */
 .td-stats {
