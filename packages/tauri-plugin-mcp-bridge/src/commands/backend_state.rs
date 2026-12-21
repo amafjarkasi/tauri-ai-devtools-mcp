@@ -1,6 +1,9 @@
 //! Backend state retrieval.
 
-use crate::monitor::current_timestamp;
+use crate::debug_hooks::SharedDebugHookRegistry;
+use crate::log_buffer::global_log_buffer;
+use crate::mock_registry::SharedDialogMockRegistry;
+use crate::monitor::{current_timestamp, IPCMonitorState};
 use serde_json::Value;
 use tauri::{command, AppHandle, Manager, Runtime};
 
@@ -48,6 +51,20 @@ pub async fn get_backend_state<R: Runtime>(app: AppHandle<R>) -> Result<Value, S
         .ok()
         .map(|p| p.display().to_string());
 
+    let ipc_event_count = app
+        .try_state::<IPCMonitorState>()
+        .and_then(|s| s.lock().ok().map(|m| m.events.len()))
+        .unwrap_or(0);
+    let rust_hook_count = app
+        .try_state::<SharedDebugHookRegistry>()
+        .map(|s| s.len())
+        .unwrap_or(0);
+    let dialog_mocks_pending = app
+        .try_state::<SharedDialogMockRegistry>()
+        .map(|s| s.total_pending())
+        .unwrap_or(0);
+    let rust_log_count = global_log_buffer().len();
+
     Ok(serde_json::json!({
         "app": {
             "name": config.product_name.clone().unwrap_or_else(|| "Unknown".to_string()),
@@ -68,6 +85,10 @@ pub async fn get_backend_state<R: Runtime>(app: AppHandle<R>) -> Result<Value, S
         "cwd": cwd,
         "bridge": {
             "pluginVersion": env!("CARGO_PKG_VERSION"),
+            "rustLogCount": rust_log_count,
+            "ipcEventCount": ipc_event_count,
+            "rustHookCount": rust_hook_count,
+            "dialogMocksPending": dialog_mocks_pending,
         },
         "timestamp": current_timestamp(),
     }))

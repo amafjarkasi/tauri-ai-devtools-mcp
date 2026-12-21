@@ -54,8 +54,11 @@ const nthField = z.number().int().min(0).optional().describe(
 // ============================================================================
 
 export const InteractSchema = WindowTargetSchema.extend({
-   action: z.enum([ 'click', 'double-click', 'long-press', 'scroll', 'swipe', 'focus', 'hover', 'right-click' ])
-      .describe('Type of interaction to perform'),
+   action: z.enum([
+      'click', 'double-click', 'long-press', 'scroll', 'swipe', 'focus',
+      'hover', 'right-click', 'select_option', 'check', 'uncheck',
+      'fill_form', 'drag_and_drop',
+   ]).describe('Type of interaction to perform'),
    selector: z.string().optional().describe(
       'Element selector: CSS selector (default), XPath expression, text content, or ref ID (e.g., "ref=e3")'
    ),
@@ -71,6 +74,12 @@ export const InteractSchema = WindowTargetSchema.extend({
    fromY: z.number().optional().describe('Starting Y coordinate for swipe'),
    toX: z.number().optional().describe('Ending X coordinate for swipe'),
    toY: z.number().optional().describe('Ending Y coordinate for swipe'),
+   value: z.string().optional().describe('Option value or label (for "select_option")'),
+   targetSelector: z.string().optional().describe('Drop target selector (for "drag_and_drop")'),
+   fields: z.array(z.object({
+      selector: z.string(),
+      value: z.union([ z.string(), z.boolean(), z.number() ]),
+   })).optional().describe('Array of {selector, value} entries for bulk "fill_form"'),
 });
 
 export const ScreenshotSchema = WindowTargetSchema.extend({
@@ -101,10 +110,11 @@ export const KeyboardSchema = WindowTargetSchema.extend({
 });
 
 export const WaitForSchema = WindowTargetSchema.extend({
-   type: z.enum([ 'selector', 'text', 'ipc-event' ]).describe('What to wait for'),
-   value: z.string().describe('Selector, text content, or IPC event name to wait for'),
+   type: z.enum([ 'selector', 'text', 'gone', 'url', 'network-idle', 'dom-mutation', 'ipc-event' ])
+      .describe('What to wait for'),
+   value: z.string().describe('Selector, text content, URL substring, idle ms (default 500), or IPC event name'),
    strategy: selectorStrategyField.describe(
-      'Selector strategy (applies when type is "selector"): "css" (default), "xpath", or "text".'
+      'Selector strategy (applies when type is "selector" or "gone"): "css" (default), "xpath", or "text".'
    ),
    timeout: z.number().optional().default(5000).describe('Timeout in milliseconds (default: 5000ms)'),
 });
@@ -154,6 +164,12 @@ export const DomSnapshotSchema = WindowTargetSchema.extend({
       'Selector to scope the snapshot: CSS selector (default), XPath, text content, or ref ID. If omitted, snapshots entire document.'
    ),
    strategy: selectorStrategyField,
+   diff: z.boolean().optional().default(false)
+      .describe('Return only added/removed lines compared to the previous snapshot of this window.'),
+   interactiveOnly: z.boolean().optional().default(false)
+      .describe('For accessibility snapshots, flatten non-interactive containers to save tokens.'),
+   maxDepth: z.number().int().positive().optional()
+      .describe('Maximum tree depth to traverse.'),
 });
 
 // ============================================================================
@@ -174,10 +190,16 @@ export async function interact(options: {
    fromY?: number;
    toX?: number;
    toY?: number;
+   value?: string;
+   targetSelector?: string;
+   fields?: Array<{ selector: string; value: string | boolean | number }>;
    windowId?: string;
    appIdentifier?: string | number;
 }): Promise<string> {
-   const { action, selector, strategy, nth, x, y, duration, scrollX, scrollY, fromX, fromY, toX, toY, windowId, appIdentifier } = options;
+   const {
+      action, selector, strategy, nth, x, y, duration, scrollX, scrollY,
+      fromX, fromY, toX, toY, value, targetSelector, fields, windowId, appIdentifier,
+   } = options;
 
    // Handle swipe action separately since it has different logic
    if (action === 'swipe') {
@@ -202,6 +224,9 @@ export async function interact(options: {
       duration: duration ?? 500,
       scrollX: scrollX ?? 0,
       scrollY: scrollY ?? 0,
+      value: value ?? null,
+      targetSelector: targetSelector ?? null,
+      fields: fields ?? null,
    });
 
    try {
@@ -511,6 +536,9 @@ export interface DomSnapshotOptions {
    type: 'accessibility' | 'structure';
    selector?: string;
    strategy?: string;
+   diff?: boolean;
+   interactiveOnly?: boolean;
+   maxDepth?: number;
    windowId?: string;
    appIdentifier?: string | number;
 }
@@ -520,7 +548,7 @@ export interface DomSnapshotOptions {
  * Uses aria-api for comprehensive, spec-compliant accessibility computation.
  */
 export async function domSnapshot(options: DomSnapshotOptions): Promise<string> {
-   const { type, selector, strategy, windowId, appIdentifier } = options;
+   const { type, selector, strategy, diff = false, interactiveOnly = false, maxDepth, windowId, appIdentifier } = options;
 
    // Only load aria-api for accessibility snapshots
    if (type === 'accessibility') {
@@ -528,7 +556,14 @@ export async function domSnapshot(options: DomSnapshotOptions): Promise<string> 
    }
 
    // Then execute the snapshot script
-   const script = buildScript(SCRIPTS.domSnapshot, { type, selector: selector ?? null, strategy: strategy ?? 'css' });
+   const script = buildScript(SCRIPTS.domSnapshot, {
+      type,
+      selector: selector ?? null,
+      strategy: strategy ?? 'css',
+      diff,
+      interactiveOnly,
+      maxDepth: maxDepth ?? null,
+   });
 
    try {
       return await executeInWebview(script, windowId, appIdentifier);

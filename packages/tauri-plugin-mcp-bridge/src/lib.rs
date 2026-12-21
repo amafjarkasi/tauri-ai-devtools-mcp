@@ -80,15 +80,22 @@
 
 pub mod commands;
 pub mod config;
+pub mod debug_hooks;
 pub mod discovery;
+pub mod log_adapters;
+pub mod log_buffer;
 mod logging;
+pub mod mock_registry;
 pub mod monitor;
 pub mod screenshot;
 pub mod script_registry;
 pub mod utils;
+pub mod watchdog;
 pub mod websocket;
 
 pub use config::{Builder, Config};
+pub use log_adapters::{record_ipc_call, record_sidecar_log};
+pub use log_buffer::{install_panic_hook, record_log};
 
 use commands::ScriptExecutor;
 use discovery::find_available_port;
@@ -155,8 +162,25 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 ///     .expect("error while running tauri application");
 /// ```
 pub fn init_with_config<R: Runtime>(config: Config) -> TauriPlugin<R> {
+    init_with_builder(
+        config,
+        debug_hooks::create_shared_hook_registry(),
+        cfg!(debug_assertions),
+    )
+}
+
+/// Initializes the MCP Bridge plugin with custom configuration, debug hooks, and panic capture.
+pub fn init_with_builder<R: Runtime>(
+    config: Config,
+    hooks: debug_hooks::SharedDebugHookRegistry,
+    capture_panics: bool,
+) -> TauriPlugin<R> {
     let bind_address = config.bind_address.clone();
     let base_port = config.base_port;
+
+    if capture_panics {
+        log_buffer::install_panic_hook();
+    }
 
     PluginBuilder::<R>::new("mcp-bridge")
         .invoke_handler(tauri::generate_handler![
@@ -186,6 +210,18 @@ pub fn init_with_config<R: Runtime>(config: Config) -> TauriPlugin<R> {
             // Initialize script registry for persistent script injection
             let script_registry = create_shared_registry();
             app.manage(script_registry);
+
+            // Initialize custom Rust debug hook registry
+            app.manage(hooks.clone());
+
+            // Initialize native dialog mock registry
+            app.manage(mock_registry::create_shared_dialog_mock_registry());
+
+            // Initialize global Rust log buffer state
+            app.manage(log_buffer::global_log_buffer());
+
+            // Initialize lightweight runtime stall watchdog (threshold: 2s)
+            app.manage(std::sync::Arc::new(watchdog::StallWatchdog::start(2000)));
 
             // Find an available port for WebSocket server
             let port = find_available_port(&bind_address, base_port);

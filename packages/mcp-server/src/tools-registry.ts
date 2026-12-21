@@ -29,6 +29,20 @@ import {
    selectElement, getPointedElement,
    SelectElementSchema, GetPointedElementSchema,
 } from './driver/element-picker.js';
+import { appControl, AppControlSchema } from './driver/app-control.js';
+import { networkMonitor, NetworkMonitorSchema } from './driver/network-monitor.js';
+import { inspectStorage, InspectStorageSchema } from './driver/storage-inspector.js';
+import { appDebugHook, AppDebugHookSchema } from './driver/debug-hooks.js';
+import { nativeControl, NativeControlSchema } from './driver/native-controls.js';
+import { captureDebugBundle, CaptureDebugBundleSchema } from './driver/debug-bundle.js';
+import { advancedDebug, AdvancedDebugSchema } from './driver/advanced-debug.js';
+import { runDevLab, DevLabSchema } from './driver/dev-lab.js';
+import { runCompositeWorkflow, CompositeWorkflowSchema } from './driver/composite-workflows.js';
+import { sessionRecorder, SessionRecorderSchema } from './driver/session-recorder.js';
+import { devAccelerator, DevAcceleratorSchema } from './driver/dev-accelerator.js';
+import { diagnosticsExtra, DiagnosticsExtraSchema } from './driver/diagnostics-extra.js';
+import { DASHBOARD_UI_URI } from './resources-registry.js';
+import { globalTaskManager } from './tasks-manager.js';
 import { SETUP_INSTRUCTIONS } from './constants.js';
 
 /**
@@ -82,11 +96,16 @@ export interface ToolAnnotations {
    openWorldHint?: boolean;
 }
 
+export type ToolsetName = 'core' | 'network' | 'storage' | 'hooks' | 'native' | 'diagnostics' | 'tasks';
+
 export interface ToolDefinition {
    name: string;
    description: string;
    category: string;
+   toolset?: ToolsetName;
    schema: z.ZodSchema;
+   outputSchema?: z.ZodSchema;
+   _meta?: Record<string, unknown>;
    handler: ToolHandler;
    annotations?: ToolAnnotations;
 }
@@ -430,6 +449,9 @@ export const TOOLS: ToolDefinition[] = [
             type: parsed.type,
             selector: parsed.selector,
             strategy: parsed.strategy,
+            diff: parsed.diff,
+            interactiveOnly: parsed.interactiveOnly,
+            maxDepth: parsed.maxDepth,
             windowId: parsed.windowId,
             appIdentifier: parsed.appIdentifier,
          });
@@ -538,7 +560,7 @@ export const TOOLS: ToolDefinition[] = [
       handler: async (args) => {
          const parsed = ManageIPCMonitoringSchema.parse(args);
 
-         return await manageIPCMonitoring(parsed.action, parsed.appIdentifier);
+         return await manageIPCMonitoring(parsed.action, parsed.appIdentifier, parsed.windowId);
       },
    },
    {
@@ -627,6 +649,407 @@ export const TOOLS: ToolDefinition[] = [
          const parsed = ManageWindowSchema.parse(args);
 
          return await manageWindow(parsed);
+      },
+   },
+   // Lifecycle, Network, Storage, Hooks, Native Mocks & Diagnostics
+   {
+      name: 'app_control',
+      description:
+         '[Tauri Apps Only] Control Tauri app lifecycle, navigation, and native DevTools. ' +
+         'Actions: navigate (url), back, forward, reload, hard_reload, clear_browsing_data, ' +
+         'devtools_open, devtools_close, devtools_status, restart, exit, ' +
+         'launch_dev (cwd/command), stop_dev, dev_status, dev_logs.',
+      category: TOOL_CATEGORIES.IPC_PLUGIN,
+      schema: AppControlSchema,
+      annotations: {
+         title: 'Control Tauri App & DevTools',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = AppControlSchema.parse(args);
+
+         return await appControl(parsed);
+      },
+   },
+   {
+      name: 'network_monitor',
+      description:
+         '[Tauri Apps Only] Capture and inspect webview fetch(), XMLHttpRequest, and WebSocket traffic. ' +
+         'Actions: start, stop, get_captured (supports filter, errorsOnly, limit), clear. ' +
+         'Requires active driver_session.',
+      category: TOOL_CATEGORIES.UI_AUTOMATION,
+      toolset: 'network',
+      schema: NetworkMonitorSchema,
+      outputSchema: z.object({
+         enabled: z.boolean().optional(),
+         total: z.number().optional(),
+         cleared: z.number().optional(),
+         events: z.array(z.record(z.unknown())).optional(),
+      }).passthrough(),
+      annotations: {
+         title: 'Monitor Tauri Webview Network',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = NetworkMonitorSchema.parse(args);
+
+         return await networkMonitor(parsed);
+      },
+   },
+   {
+      name: 'inspect_storage',
+      description:
+         '[Tauri Apps Only] Inspect or modify webview localStorage, sessionStorage, and cookies ' +
+         '(actions: list, get, set, remove, clear), or inspect Tauri app_paths and runtime_config. ' +
+         'Requires active driver_session.',
+      category: TOOL_CATEGORIES.IPC_PLUGIN,
+      toolset: 'storage',
+      schema: InspectStorageSchema,
+      outputSchema: z.record(z.unknown()),
+      annotations: {
+         title: 'Inspect Tauri Storage & Config',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = InspectStorageSchema.parse(args);
+
+         return await inspectStorage(parsed);
+      },
+   },
+   {
+      name: 'app_debug_hook',
+      description:
+         '[Tauri Apps Only] Discover and invoke custom app debug hooks registered on the frontend ' +
+         '(window.__MCP_BRIDGE__.register) or Rust backend (Builder::register_debug_hook). ' +
+         'Actions: list, call. Layers: all, js, rust.',
+      category: TOOL_CATEGORIES.IPC_PLUGIN,
+      toolset: 'hooks',
+      schema: AppDebugHookSchema,
+      outputSchema: z.record(z.unknown()),
+      annotations: {
+         title: 'Invoke App Debug Hooks',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = AppDebugHookSchema.parse(args);
+
+         return await appDebugHook(parsed);
+      },
+   },
+   {
+      name: 'native_mock_and_trigger',
+      description:
+         '[Tauri Apps Only] Mock native OS dialogs (open, save, ask, confirm, message), ' +
+         'trigger synthetic deep links / menu / tray events, and read/write the system clipboard.',
+      category: TOOL_CATEGORIES.IPC_PLUGIN,
+      toolset: 'native',
+      schema: NativeControlSchema,
+      outputSchema: z.record(z.unknown()),
+      annotations: {
+         title: 'Native Dialog Mocks & Triggers',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = NativeControlSchema.parse(args);
+
+         return await nativeControl(parsed);
+      },
+   },
+   {
+      name: 'capture_debug_bundle',
+      description:
+         '[Tauri Apps Only] Capture a one-shot diagnostic bundle in a single tool call: ' +
+         'backend state, IPC latency stats, performance metrics, failed network requests, ' +
+         'recent JS console logs, recent Rust backend logs, interactive accessibility snapshot, and screenshot.',
+      category: TOOL_CATEGORIES.UI_AUTOMATION,
+      toolset: 'diagnostics',
+      _meta: { ui: { resourceUri: DASHBOARD_UI_URI } },
+      schema: CaptureDebugBundleSchema,
+      annotations: {
+         title: 'Capture Debug Bundle',
+         readOnlyHint: true,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = CaptureDebugBundleSchema.parse(args);
+
+         return await captureDebugBundle(parsed);
+      },
+   },
+   {
+      name: 'manage_tasks',
+      description:
+         'Manage durable async MCP tasks (io.modelcontextprotocol/tasks): list, get, cancel, or launch ' +
+         'a background debug_bundle capture task.',
+      category: TOOL_CATEGORIES.SETUP,
+      toolset: 'tasks',
+      schema: z.object({
+         action: z.enum([ 'list', 'get', 'cancel', 'start_debug_bundle' ]),
+         taskId: z.string().optional().describe('Task ID (for get/cancel)'),
+         windowId: z.string().optional().describe('Window label (for start_debug_bundle)'),
+         appIdentifier: z.union([ z.string(), z.number() ]).optional(),
+      }),
+      outputSchema: z.record(z.unknown()),
+      annotations: {
+         title: 'Manage Async MCP Tasks',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = z.object({
+            action: z.enum([ 'list', 'get', 'cancel', 'start_debug_bundle' ]),
+            taskId: z.string().optional(),
+            windowId: z.string().optional(),
+            appIdentifier: z.union([ z.string(), z.number() ]).optional(),
+         }).parse(args);
+
+         if (parsed.action === 'list') {
+            return JSON.stringify({ tasks: globalTaskManager.listTasks().map((t) => { return globalTaskManager.toProtocolTask(t); }) });
+         }
+         if (parsed.action === 'get') {
+            const task = parsed.taskId ? globalTaskManager.getTask(parsed.taskId) : undefined;
+
+            if (!task) {
+               throw new Error(`Task not found: ${parsed.taskId}`);
+            }
+            return JSON.stringify({ ...globalTaskManager.toProtocolTask(task), hasResult: task.result !== undefined, error: task.error });
+         }
+         if (parsed.action === 'cancel') {
+            const task = parsed.taskId ? globalTaskManager.cancelTask(parsed.taskId) : undefined;
+
+            if (!task) {
+               throw new Error(`Task not found: ${parsed.taskId}`);
+            }
+            return JSON.stringify(globalTaskManager.toProtocolTask(task));
+         }
+         const created = globalTaskManager.createTask(
+            'capture_debug_bundle',
+            async () => {
+               return captureDebugBundle({
+                  includeScreenshot: true,
+                  includeSnapshot: true,
+                  logLines: 30,
+                  windowId: parsed.windowId,
+                  appIdentifier: parsed.appIdentifier,
+               });
+            }
+         );
+
+         return JSON.stringify(globalTaskManager.toProtocolTask(created));
+      },
+   },
+   {
+      name: 'search_tools',
+      description:
+         'Progressive tool discovery: search available Tauri MCP tools by keyword or toolset ' +
+         '(core, network, storage, hooks, native, diagnostics, tasks). ' +
+         'In --slim mode, pass enableToolset to dynamically activate a toolset.',
+      category: TOOL_CATEGORIES.SETUP,
+      toolset: 'core',
+      schema: z.object({
+         query: z.string().optional().describe('Keyword to search tool names and descriptions'),
+         toolset: z.enum([ 'core', 'network', 'storage', 'hooks', 'native', 'diagnostics', 'tasks' ]).optional(),
+         enableToolset: z.enum([ 'core', 'network', 'storage', 'hooks', 'native', 'diagnostics', 'tasks' ]).optional()
+            .describe('In --slim mode, dynamically activate this toolset and emit notifications/tools/list_changed.'),
+      }),
+      outputSchema: z.object({
+         totalAvailable: z.number(),
+         matches: z.array(z.object({
+            name: z.string(),
+            toolset: z.string(),
+            description: z.string(),
+         })),
+      }),
+      annotations: {
+         title: 'Search Tauri MCP Tools',
+         readOnlyHint: true,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = z.object({
+            query: z.string().optional(),
+            toolset: z.string().optional(),
+         }).parse(args);
+
+         const q = (parsed.query || '').toLowerCase();
+
+         const matches = TOOLS.filter((t) => {
+            const ts = t.toolset ?? 'core';
+
+            if (parsed.toolset && ts !== parsed.toolset) {
+               return false;
+            }
+            if (!q) {
+               return true;
+            }
+            return t.name.toLowerCase().includes(q) || t.description.toLowerCase().includes(q);
+         }).map((t) => {
+            return { name: t.name, toolset: t.toolset ?? 'core', description: t.description.slice(0, 140) };
+         });
+
+         return JSON.stringify({ totalAvailable: TOOLS.length, matches });
+      },
+   },
+   {
+      name: 'advanced_debug',
+      description:
+         '[Tauri Apps Only] Advanced runtime and agentic debugging tool covering: ' +
+         'trace (W3C traceparent injection), comments (shared human/agent context notes), ' +
+         'recorder (record + export_cli / export_vitest), network_mock (fetch stubbing & delay), ' +
+         'clock (freeze/tick/restore Date.now), state_snapshot (time-travel save/restore storage), ' +
+         'native_a11y (OS UIA / macOS System Events tree), and heal_selector (suggest live replacement selectors).',
+      category: TOOL_CATEGORIES.UI_AUTOMATION,
+      toolset: 'diagnostics',
+      schema: AdvancedDebugSchema,
+      outputSchema: z.record(z.unknown()),
+      annotations: {
+         title: 'Advanced Runtime & Agentic Debugging',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = AdvancedDebugSchema.parse(args);
+
+         return await advancedDebug(parsed);
+      },
+   },
+   {
+      name: 'dev_lab',
+      description:
+         '[Tauri Apps Only] Creative & composite developer lab tool. Modes: ' +
+         'hud (show/hide/status in-app overlay), black_box (crash flight recorder), ' +
+         'heatmap (overflow highlight), chaos_monkey (randomized fuzz clicks), ' +
+         'responsive_audit (viewport x theme overflow matrix), ipc_contract_check (arg shape drift), ' +
+         'css_scratchpad (live CSS vars/rules), ghost_overlay (reference image overlay), ' +
+         'multi_sync (broadcast batch across apps), walkthrough (Markdown PR steps), ' +
+         'batch_actions (multi-step macro in 1 call), parse_dev_errors (structured rustc/ts/vite errors).',
+      category: TOOL_CATEGORIES.UI_AUTOMATION,
+      toolset: 'diagnostics',
+      schema: DevLabSchema,
+      outputSchema: z.record(z.unknown()),
+      annotations: {
+         title: 'Tauri Dev Lab & Composite Workflows',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = DevLabSchema.parse(args);
+
+         return await runDevLab(parsed);
+      },
+   },
+   {
+      name: 'composite_workflow',
+      description:
+         '[Tauri Apps Only] Single-call composite workflows replacing 5-10 tool round-trips: ' +
+         'act_and_verify (trace + action + wait + diff + errors + optional screenshot), ' +
+         'repro_and_diagnose (restore snapshot + mock network/clock + replay + black box), ' +
+         'responsive_audit (viewport x theme overflow matrix), ' +
+         'edit_reload_verify (reload + compiler/JS/Rust errors + smoke check), ' +
+         'leak_check (baseline -> N iterations -> DOM/heap delta), ' +
+         'ship_readiness_check (GO/NO-GO scored audit of config, IPC, network, JS/Rust errors, overflow).',
+      category: TOOL_CATEGORIES.UI_AUTOMATION,
+      toolset: 'diagnostics',
+      schema: CompositeWorkflowSchema,
+      annotations: {
+         title: 'Run Composite Debug Workflow',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = CompositeWorkflowSchema.parse(args);
+
+         return await runCompositeWorkflow(parsed);
+      },
+   },
+   {
+      name: 'session_recorder',
+      description:
+         '[Tauri Apps Only] 3-layer session recording stack: ' +
+         'keyframes (AI storyboard: capture/list/clear/storyboard_html), ' +
+         'dom_replay (rrweb-style mutation + click/input/scroll/error stream: start/stop/get/search/clear/export_json), ' +
+         'video (.webm MediaRecorder clip: start/stop/status/save_webm/check_ffmpeg).',
+      category: TOOL_CATEGORIES.UI_AUTOMATION,
+      toolset: 'diagnostics',
+      schema: SessionRecorderSchema,
+      outputSchema: z.record(z.unknown()),
+      annotations: {
+         title: 'Record Session (Keyframes, DOM Replay, Video)',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = SessionRecorderSchema.parse(args);
+
+         return await sessionRecorder(parsed);
+      },
+   },
+   {
+      name: 'dev_accelerator',
+      description:
+         '[Tauri Apps Only] High-impact AI development accelerators: ' +
+         'screenshot_save_baseline / screenshot_diff (visual regression), ' +
+         'file_upload (<input type="file"> from local path), ' +
+         'drag_drop_files (synthetic tauri://drag-drop event), ' +
+         'dedup_logs (token-smart xN log deduplication), ' +
+         'seed_store (write JSON fixture to appConfigDir/appDataDir), ' +
+         'export_flight_trace (combined DOM replay + black box + network + logs JSON), ' +
+         'pr_proof_packet (ready-to-paste Markdown PR proof summary).',
+      category: TOOL_CATEGORIES.UI_AUTOMATION,
+      toolset: 'diagnostics',
+      schema: DevAcceleratorSchema,
+      outputSchema: z.record(z.unknown()),
+      annotations: {
+         title: 'AI Dev Accelerators',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = DevAcceleratorSchema.parse(args);
+
+         return await devAccelerator(parsed);
+      },
+   },
+   {
+      name: 'diagnostics_extra',
+      description:
+         '[Tauri Apps Only] Extra diagnostics & contract utilities: ' +
+         'validate_capabilities (src-tauri/capabilities + tauri.conf.json ACL/CSP audit), ' +
+         'resolve_stack_trace (parse JS stack frames & .map sources), ' +
+         'har_export / har_replay (HAR 1.2 network export & mock replay), ' +
+         'telemetry (Rust watchdog PID/uptime/stalls + webview perf), ' +
+         'record_sidecar_log (unify sidecar stdout/stderr in RustLogBuffer), ' +
+         'pixel_diff_png (compare baseline vs current PNG).',
+      category: TOOL_CATEGORIES.IPC_PLUGIN,
+      toolset: 'diagnostics',
+      schema: DiagnosticsExtraSchema,
+      outputSchema: z.record(z.unknown()),
+      annotations: {
+         title: 'Extra Diagnostics, HAR & ACL Audit',
+         readOnlyHint: false,
+         destructiveHint: false,
+         openWorldHint: false,
+      },
+      handler: async (args) => {
+         const parsed = DiagnosticsExtraSchema.parse(args);
+
+         return await diagnosticsExtra(parsed);
       },
    },
 ];

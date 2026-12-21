@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { getConsoleLogs } from '../driver/webview-interactions.js';
+import { ensureSessionAndConnect } from '../driver/plugin-client.js';
 
 /**
  * Find the adb executable path. Checks environment variables first, then common
@@ -53,8 +54,8 @@ function findAdbPath(): string {
 }
 
 export const ReadLogsSchema = z.object({
-   source: z.enum([ 'console', 'android', 'ios', 'system' ])
-      .describe('Log source: "console" for webview JS logs, "android" for logcat, "ios" for simulator, "system" for desktop'),
+   source: z.enum([ 'console', 'rust', 'all', 'android', 'ios', 'system' ])
+      .describe('Log source: "console" for webview JS logs, "rust" for Rust backend logs/panics, "all" for merged JS+Rust timeline, "android" for logcat, "ios" for simulator, "system" for desktop OS logs'),
    lines: z.number().int().positive().default(50),
    level: z.enum([ 'log', 'debug', 'info', 'warn', 'error' ]).optional()
       .describe('Only return entries at this console level.'),
@@ -71,7 +72,7 @@ export const ReadLogsSchema = z.object({
 });
 
 export interface ReadLogsOptions {
-   source: 'console' | 'android' | 'ios' | 'system';
+   source: 'console' | 'rust' | 'all' | 'android' | 'ios' | 'system';
    lines?: number;
    level?: 'log' | 'debug' | 'info' | 'warn' | 'error';
    maxChars?: number;
@@ -93,7 +94,52 @@ export async function readLogs(options: ReadLogsOptions): Promise<string> {
          return await getConsoleLogs({ lines, level, maxChars, maxCharsPerEntry, filter, since, windowId, appIdentifier });
       }
 
-      if (source === 'android') {
+      // Handle Rust backend logs (from bridge ring buffer + panic hook)
+      if (source === 'rust') {
+         const client = await ensureSessionAndConnect(appIdentifier);
+
+         const sinceMs = since ? new Date(since).getTime() : undefined;
+
+         const response = await client.sendCommand({
+            command: 'get_rust_logs',
+            args: {
+               level,
+               filter,
+               since: Number.isFinite(sinceMs) ? sinceMs : undefined,
+               limit: lines,
+            },
+         });
+
+         if (!response.success) {
+            return `Error reading rust logs: ${response.error || 'Unknown error'}`;
+         }
+
+         const data = response.data as { entries?: Array<{ timestamp: number; level: string; target: string; message: string }>; total?: number };
+
+         const entries = data?.entries ?? [];
+
+         if (entries.length === 0) {
+            return `No Rust logs matching filters (buffer total: ${data?.total ?? 0})`;
+         }
+
+         output = entries
+            .map((e) => {
+               const ts = new Date(e.timestamp).toISOString();
+
+               return `${ts} [RUST][${e.target}][${e.level.toUpperCase()}] ${e.message}`;
+            })
+            .join('\n');
+      } else if (source === 'all') {
+         // Merged chronological view of JS console + Rust backend logs
+         const [ jsOut, rustOut ] = await Promise.all([
+            getConsoleLogs({ lines, level, maxChars, maxCharsPerEntry, filter, since, windowId, appIdentifier })
+               .catch((e) => { return `[JS log error] ${String(e)}`; }),
+            readLogs({ source: 'rust', lines, level, maxChars, maxCharsPerEntry, filter, since, windowId, appIdentifier })
+               .catch((e) => { return `[Rust log error] ${String(e)}`; }),
+         ]);
+
+         return `=== WebView Console Logs ===\n${jsOut}\n\n=== Rust Backend Logs ===\n${rustOut}`;
+      } else if (source === 'android') {
          const adbPath = findAdbPath();
 
          const args = [ 'logcat', '-d' ];
@@ -158,24 +204,42 @@ export async function readLogs(options: ReadLogsOptions): Promise<string> {
             return `Error reading logs: ${e}`;
          }
       } else {
-         // System (same as iOS essentially but local)
-         const args = [ 'log', 'show', '--style', 'syslog' ];
-
-         if (since) {
-            args.push('--start', since);
-         } else {
-            args.push('--last', '1m');
-         }
-
+         // Cross-platform system logs: macOS (`log show`), Windows (PowerShell Get-WinEvent), Linux (`journalctl`)
          try {
-            const { stdout } = await execa('log', args.slice(1)); // 'log' is the command
+            if (process.platform === 'win32') {
+               const psScript =
+                  `Get-WinEvent -LogName Application -MaxEvents ${Math.min(lines, 200)} -ErrorAction SilentlyContinue ` +
+                  '| Sort-Object TimeCreated | ForEach-Object { "$($_.TimeCreated.ToString(\'o\')) [$($_.LevelDisplayName)] [$($_.ProviderName)] $($_.Message -replace \'\\r?\\n\', \' \')" }';
 
-            let outLines = stdout.split('\n');
+               const { stdout } = await execa('pwsh', [ '-NoProfile', '-Command', psScript ], { timeout: 10000 });
 
-            if (!since) {
-               outLines = outLines.slice(-lines);
+               output = stdout;
+            } else if (process.platform === 'linux') {
+               const args = [ '-n', lines.toString(), '--no-pager', '-o', 'short-iso' ];
+
+               if (since) {
+                  args.push('--since', since);
+               }
+               const { stdout } = await execa('journalctl', args, { timeout: 10000 });
+
+               output = stdout;
+            } else {
+               const args = [ 'log', 'show', '--style', 'syslog' ];
+
+               if (since) {
+                  args.push('--start', since);
+               } else {
+                  args.push('--last', '1m');
+               }
+               const { stdout } = await execa('log', args.slice(1));
+
+               let outLines = stdout.split('\n');
+
+               if (!since) {
+                  outLines = outLines.slice(-lines);
+               }
+               output = outLines.join('\n');
             }
-            output = outLines.join('\n');
          } catch(e) {
             return `Error reading system logs: ${e}`;
          }

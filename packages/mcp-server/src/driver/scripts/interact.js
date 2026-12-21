@@ -14,7 +14,7 @@
  * @param {number} params.scrollY - Vertical scroll amount
  */
 (function(params) {
-   const { action, selector, strategy, nth, x, y, duration, scrollX, scrollY } = params;
+   const { action, selector, strategy, nth, x, y, duration, scrollX, scrollY, value, targetSelector, fields } = params;
 
    function resolveElement(selectorOrRef) {
       if (!selectorOrRef) return null;
@@ -58,6 +58,48 @@
 
    let element = null;
    let targetX, targetY;
+
+   // Helper for React/Vue/Svelte-compatible native value assignment
+   function setNativeValue(el, val) {
+      var proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+      var desc = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
+      if (desc && desc.set) {
+         desc.set.call(el, val);
+      } else {
+         el.value = val;
+      }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+   }
+
+   // For fill_form action, selector is optional (each field carries its own selector)
+   if (action === 'fill_form') {
+      if (!Array.isArray(fields) || fields.length === 0) {
+         throw new Error('fill_form action requires a non-empty fields array');
+      }
+      var filled = [];
+      for (var fi = 0; fi < fields.length; fi++) {
+         var f = fields[fi];
+         var fEl = resolveElement(f.selector);
+         if (fEl.tagName === 'SELECT') {
+            var opt = Array.from(fEl.options).find(function(o) { return o.value === f.value || o.text === f.value; });
+            if (!opt) throw new Error('Option "' + f.value + '" not found in ' + f.selector);
+            fEl.value = opt.value;
+            fEl.dispatchEvent(new Event('input', { bubbles: true }));
+            fEl.dispatchEvent(new Event('change', { bubbles: true }));
+         } else if (fEl.type === 'checkbox' || fEl.type === 'radio') {
+            var desired = f.value === true || f.value === 'true';
+            if (Boolean(fEl.checked) !== desired) fEl.click();
+         } else if (fEl.isContentEditable) {
+            fEl.textContent = String(f.value);
+            fEl.dispatchEvent(new Event('input', { bubbles: true }));
+         } else {
+            setNativeValue(fEl, String(f.value));
+         }
+         filled.push(f.selector);
+      }
+      return 'Filled ' + filled.length + ' field(s): ' + filled.join(', ');
+   }
 
    // For scroll action, we don't necessarily need a selector or coordinates
    if (action === 'scroll') {
@@ -167,6 +209,59 @@
          return `Scrolled by (${scrollX}, ${scrollY}) pixels` + matchHint();
       }
       return 'No scroll performed (scrollX and scrollY are both 0)';
+   }
+
+   if (action === 'select_option') {
+      if (!element || element.tagName !== 'SELECT') {
+         throw new Error('select_option requires a <select> element');
+      }
+      var matchOpt = Array.from(element.options).find(function(o) {
+         return o.value === value || o.text === value || o.label === value;
+      });
+      if (!matchOpt) {
+         throw new Error('Option "' + value + '" not found. Available: ' + Array.from(element.options).map(function(o) { return o.value + ' (' + o.text + ')'; }).join(', '));
+      }
+      element.value = matchOpt.value;
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'Selected option "' + matchOpt.text + '" (value="' + matchOpt.value + '")' + matchHint();
+   }
+
+   if (action === 'check' || action === 'uncheck') {
+      if (!element) throw new Error(action + ' requires a checkbox or radio element');
+      var wantChecked = action === 'check';
+      if (Boolean(element.checked) !== wantChecked) {
+         element.click();
+      }
+      return (wantChecked ? 'Checked ' : 'Unchecked ') + (selector || 'element') + matchHint();
+   }
+
+   if (action === 'drag_and_drop') {
+      if (!element) throw new Error('drag_and_drop requires a source selector or coordinates');
+      var dropEl = targetSelector ? resolveElement(targetSelector) : null;
+      var dropRect = dropEl ? dropEl.getBoundingClientRect() : null;
+      var dt = typeof DataTransfer === 'function' ? new DataTransfer() : undefined;
+      var dragInit = { bubbles: true, cancelable: true, view: window, clientX: targetX, clientY: targetY, dataTransfer: dt };
+      var dropInit = {
+         bubbles: true,
+         cancelable: true,
+         view: window,
+         clientX: dropRect ? dropRect.left + dropRect.width / 2 : targetX + (scrollX || 0),
+         clientY: dropRect ? dropRect.top + dropRect.height / 2 : targetY + (scrollY || 0),
+         dataTransfer: dt,
+      };
+      element.dispatchEvent(new PointerEvent('pointerdown', { ...pointerOptions, buttons: 1 }));
+      element.dispatchEvent(new MouseEvent('mousedown', { ...eventOptions, buttons: 1 }));
+      element.dispatchEvent(new DragEvent('dragstart', dragInit));
+      if (dropEl) {
+         dropEl.dispatchEvent(new DragEvent('dragenter', dropInit));
+         dropEl.dispatchEvent(new DragEvent('dragover', dropInit));
+         dropEl.dispatchEvent(new DragEvent('drop', dropInit));
+         dropEl.dispatchEvent(new PointerEvent('pointerup', { ...dropInit, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
+         dropEl.dispatchEvent(new MouseEvent('mouseup', dropInit));
+      }
+      element.dispatchEvent(new DragEvent('dragend', dropInit));
+      return 'Dragged ' + (selector || '(' + targetX + ',' + targetY + ')') + ' to ' + (targetSelector || '(' + dropInit.clientX + ',' + dropInit.clientY + ')');
    }
 
    throw new Error(`Unknown action: ${action}`);

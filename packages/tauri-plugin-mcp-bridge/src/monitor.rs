@@ -4,7 +4,10 @@
 //! including command invocations, arguments, results, and timing information.
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+
+const MAX_IPC_EVENTS: usize = 2000;
 
 /// Represents a captured IPC event.
 ///
@@ -44,6 +47,8 @@ pub struct IPCEvent {
     pub result: Option<serde_json::Value>,
     pub error: Option<String>,
     pub duration_ms: Option<f64>,
+    #[serde(default)]
+    pub trace_id: Option<String>,
 }
 
 /// IPC monitor for capturing Tauri command invocations.
@@ -171,8 +176,86 @@ impl IPCMonitor {
     /// ```
     pub fn add_event(&mut self, event: IPCEvent) {
         if self.enabled {
+            if self.events.len() >= MAX_IPC_EVENTS {
+                self.events.remove(0);
+            }
             self.events.push(event);
         }
+    }
+
+    /// Clears all captured IPC events without stopping the monitor.
+    pub fn clear(&mut self) -> usize {
+        let count = self.events.len();
+        self.events.clear();
+        count
+    }
+
+    /// Returns aggregate latency and error stats across captured IPC events.
+    pub fn stats(&self) -> serde_json::Value {
+        let total = self.events.len();
+        let errors = self.events.iter().filter(|e| e.error.is_some()).count();
+        let mut durations: Vec<f64> = self
+            .events
+            .iter()
+            .filter_map(|e| e.duration_ms)
+            .collect();
+        durations.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+
+        let avg_ms = if durations.is_empty() {
+            0.0
+        } else {
+            durations.iter().sum::<f64>() / durations.len() as f64
+        };
+        let p95_ms = if durations.is_empty() {
+            0.0
+        } else {
+            let idx = ((durations.len() as f64) * 0.95).ceil() as usize;
+            durations[idx.saturating_sub(1).min(durations.len() - 1)]
+        };
+        let max_ms = durations.last().copied().unwrap_or(0.0);
+
+        let mut by_cmd: HashMap<&str, (usize, usize, f64)> = HashMap::new();
+        for ev in &self.events {
+            let entry = by_cmd.entry(ev.command.as_str()).or_insert((0, 0, 0.0));
+            entry.0 += 1;
+            if ev.error.is_some() {
+                entry.1 += 1;
+            }
+            if let Some(d) = ev.duration_ms {
+                if d > entry.2 {
+                    entry.2 = d;
+                }
+            }
+        }
+        let mut slowest: Vec<serde_json::Value> = by_cmd
+            .into_iter()
+            .map(|(cmd, (count, errs, max_d))| {
+                serde_json::json!({
+                    "command": cmd,
+                    "count": count,
+                    "errors": errs,
+                    "maxDurationMs": max_d
+                })
+            })
+            .collect();
+        slowest.sort_by(|a, b| {
+            b["maxDurationMs"]
+                .as_f64()
+                .unwrap_or(0.0)
+                .partial_cmp(&a["maxDurationMs"].as_f64().unwrap_or(0.0))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        slowest.truncate(10);
+
+        serde_json::json!({
+            "enabled": self.enabled,
+            "total": total,
+            "errors": errors,
+            "avgDurationMs": avg_ms,
+            "p95DurationMs": p95_ms,
+            "maxDurationMs": max_ms,
+            "topSlowest": slowest
+        })
     }
 
     /// Returns a copy of all captured events.

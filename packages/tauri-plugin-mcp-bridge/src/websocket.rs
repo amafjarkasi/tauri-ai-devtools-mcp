@@ -260,23 +260,173 @@ async fn handle_invoke_tauri<R: Runtime>(app: &AppHandle<R>, id: &str, args: &Va
     }
 }
 
-/// Handles window focus, minimize, and maximize actions (desktop); unsupported on mobile.
+/// Handles full window state management (desktop); unsupported on mobile.
 async fn handle_set_window_state<R: Runtime>(app: &AppHandle<R>, id: &str, args: &Value) -> Value {
     let window_id = args
         .get("windowId")
         .and_then(|value| value.as_str())
         .map(|s| s.to_string());
-    let window_label = window_id.as_deref().unwrap_or("main").to_string();
     let Some(action) = args.get("action").and_then(|value| value.as_str()) else {
         return error_response(id, "Missing action in args");
     };
 
-    match commands::set_window_state(app.clone(), window_id, action).await {
-        Ok(()) => success_response(
-            id,
-            serde_json::json!({ "action": action, "windowId": window_label }),
-        ),
+    match commands::set_window_state(app.clone(), window_id, action, args).await {
+        Ok(data) => success_response(id, data),
         Err(error) => error_response(id, error),
+    }
+}
+
+/// Handles Rust backend log buffer queries and clearing.
+fn handle_rust_logs(id: &str, action: &str, args: Option<&Value>) -> Value {
+    let buffer = crate::log_buffer::global_log_buffer();
+    match action {
+        "get" => {
+            let level = args.and_then(|a| a.get("level")).and_then(|v| v.as_str());
+            let filter = args.and_then(|a| a.get("filter")).and_then(|v| v.as_str());
+            let since = args.and_then(|a| a.get("since")).and_then(|v| v.as_u64());
+            let limit = args
+                .and_then(|a| a.get("limit"))
+                .and_then(|v| v.as_u64())
+                .unwrap_or(100) as usize;
+            let entries = buffer.query(level, filter, since, limit);
+            success_response(id, serde_json::json!({ "entries": entries, "total": buffer.len() }))
+        }
+        "clear" => {
+            let cleared = buffer.clear();
+            success_response(id, serde_json::json!({ "cleared": cleared }))
+        }
+        "record" => {
+            let level = args.and_then(|a| a.get("level")).and_then(|v| v.as_str()).unwrap_or("info");
+            let target = args.and_then(|a| a.get("target")).and_then(|v| v.as_str()).unwrap_or("APP");
+            let message = args.and_then(|a| a.get("message")).and_then(|v| v.as_str()).unwrap_or("");
+            buffer.push(level, target, message);
+            success_response(id, serde_json::json!({ "recorded": true }))
+        }
+        _ => error_response(id, format!("Unknown rust log action: {action}")),
+    }
+}
+
+/// Handles app lifecycle, navigation, devtools, paths, and config commands.
+async fn handle_app_control<R: Runtime>(app: &AppHandle<R>, id: &str, args: &Value) -> Value {
+    let Some(action) = args.get("action").and_then(|v| v.as_str()) else {
+        return error_response(id, "Missing action in args");
+    };
+    let window_id = args
+        .get("windowId")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+
+    match action {
+        "navigate" => {
+            let Some(url) = args.get("url").and_then(|v| v.as_str()) else {
+                return error_response(id, "Missing url for navigate action");
+            };
+            match commands::navigate_window(app.clone(), window_id, url).await {
+                Ok(data) => success_response(id, data),
+                Err(e) => error_response(id, e),
+            }
+        }
+        "clear_browsing_data" => match commands::clear_browsing_data(app.clone(), window_id).await {
+            Ok(data) => success_response(id, data),
+            Err(e) => error_response(id, e),
+        },
+        "devtools_open" | "devtools_close" | "devtools_status" => {
+            let sub = action.trim_start_matches("devtools_");
+            match commands::devtools_action(app.clone(), window_id, sub).await {
+                Ok(data) => success_response(id, data),
+                Err(e) => error_response(id, e),
+            }
+        }
+        "get_app_paths" => match commands::get_app_paths(app.clone()).await {
+            Ok(data) => success_response(id, data),
+            Err(e) => error_response(id, e),
+        },
+        "get_runtime_config" => match commands::get_runtime_config(app.clone()).await {
+            Ok(data) => success_response(id, data),
+            Err(e) => error_response(id, e),
+        },
+        "restart" => {
+            let app_clone = app.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+                app_clone.restart();
+            });
+            success_response(id, serde_json::json!({ "restarting": true }))
+        }
+        "exit" => {
+            let code = args.get("code").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+            let app_clone = app.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+                app_clone.exit(code);
+            });
+            success_response(id, serde_json::json!({ "exiting": true, "code": code }))
+        }
+        _ => error_response(id, format!("Unknown app_control action: {action}")),
+    }
+}
+
+/// Handles custom Rust debug hook listing and invocation.
+fn handle_rust_hooks<R: Runtime>(app: &AppHandle<R>, id: &str, action: &str, args: Option<&Value>) -> Value {
+    let Some(registry) = app.try_state::<crate::debug_hooks::SharedDebugHookRegistry>() else {
+        return error_response(id, "Debug hook registry not initialized");
+    };
+    match action {
+        "list" => success_response(id, serde_json::json!({ "hooks": registry.list() })),
+        "call" => {
+            let Some(name) = args.and_then(|a| a.get("name")).and_then(|v| v.as_str()) else {
+                return error_response(id, "Missing hook 'name'");
+            };
+            let hook_args = args
+                .and_then(|a| a.get("args"))
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!({}));
+            match registry.call(name, hook_args) {
+                Ok(data) => success_response(id, data),
+                Err(e) => error_response(id, e),
+            }
+        }
+        _ => error_response(id, format!("Unknown rust hook action: {action}")),
+    }
+}
+
+/// Handles dialog mock queue operations.
+fn handle_dialog_mock<R: Runtime>(app: &AppHandle<R>, id: &str, args: &Value) -> Value {
+    let Some(registry) = app.try_state::<crate::mock_registry::SharedDialogMockRegistry>() else {
+        return error_response(id, "Dialog mock registry not initialized");
+    };
+    let Some(action) = args.get("action").and_then(|v| v.as_str()) else {
+        return error_response(id, "Missing action in dialog_mock args");
+    };
+    match action {
+        "set" => {
+            let Some(kind) = args.get("kind").and_then(|v| v.as_str()) else {
+                return error_response(id, "Missing 'kind' for dialog_mock set");
+            };
+            let response = args.get("response").cloned().unwrap_or(Value::Null);
+            let persistent = args
+                .get("persistent")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            registry.set(kind, response.clone(), persistent);
+            success_response(
+                id,
+                serde_json::json!({ "queued": true, "kind": kind, "response": response, "persistent": persistent }),
+            )
+        }
+        "list" => success_response(id, serde_json::json!({ "mocks": registry.list() })),
+        "consume" => {
+            let Some(kind) = args.get("kind").and_then(|v| v.as_str()) else {
+                return error_response(id, "Missing 'kind' for dialog_mock consume");
+            };
+            success_response(id, serde_json::json!({ "kind": kind, "response": registry.consume(kind) }))
+        }
+        "clear" => {
+            let kind = args.get("kind").and_then(|v| v.as_str());
+            let cleared = registry.clear(kind);
+            success_response(id, serde_json::json!({ "cleared": cleared }))
+        }
+        _ => error_response(id, format!("Unknown dialog_mock action: {action}")),
     }
 }
 
@@ -644,6 +794,81 @@ async fn dispatch_command<R: Runtime>(app: &AppHandle<R>, command: &Value) -> Va
         }
         "clear_scripts" => handle_clear_scripts(app, id, command),
         "get_scripts" => handle_get_scripts(app, id),
+        "list_monitors" => match commands::list_monitors(app.clone()).await {
+            Ok(data) => success_response(id, data),
+            Err(e) => error_response(id, e),
+        },
+        "get_rust_logs" => handle_rust_logs(id, "get", args),
+        "clear_rust_logs" => handle_rust_logs(id, "clear", args),
+        "record_rust_log" => handle_rust_logs(id, "record", args),
+        "record_sidecar_log" => {
+            let name = args.and_then(|a| a.get("name")).and_then(|v| v.as_str()).unwrap_or("sidecar");
+            let level = args.and_then(|a| a.get("level")).and_then(|v| v.as_str()).unwrap_or("info");
+            let line = args.and_then(|a| a.get("line")).and_then(|v| v.as_str()).unwrap_or("");
+            crate::log_adapters::record_sidecar_log(name, level, line);
+            success_response(id, serde_json::json!({ "recorded": true, "sidecar": name }))
+        }
+        "get_telemetry" => {
+            if let Some(wd) = app.try_state::<std::sync::Arc<crate::watchdog::StallWatchdog>>() {
+                wd.beat();
+                success_response(id, wd.telemetry())
+            } else {
+                error_response(id, "Watchdog not initialized")
+            }
+        }
+        "get_ipc_stats" => {
+            if let Some(monitor_state) = app.try_state::<crate::monitor::IPCMonitorState>() {
+                match monitor_state.lock() {
+                    Ok(m) => success_response(id, m.stats()),
+                    Err(_) => error_response(id, "IPC monitor lock poisoned"),
+                }
+            } else {
+                error_response(id, "IPC monitor state not initialized")
+            }
+        }
+        "clear_ipc_events" => {
+            if let Some(monitor_state) = app.try_state::<crate::monitor::IPCMonitorState>() {
+                match monitor_state.lock() {
+                    Ok(mut m) => success_response(id, serde_json::json!({ "cleared": m.clear() })),
+                    Err(_) => error_response(id, "IPC monitor lock poisoned"),
+                }
+            } else {
+                error_response(id, "IPC monitor state not initialized")
+            }
+        }
+        "app_control" => {
+            if let Some(args) = args {
+                handle_app_control(app, id, args).await
+            } else {
+                error_response(id, "Missing args for app_control")
+            }
+        }
+        "list_rust_hooks" => handle_rust_hooks(app, id, "list", args),
+        "call_rust_hook" => handle_rust_hooks(app, id, "call", args),
+        "dialog_mock" => {
+            if let Some(args) = args {
+                handle_dialog_mock(app, id, args)
+            } else {
+                error_response(id, "Missing args for dialog_mock")
+            }
+        }
+        "native_trigger" => {
+            if let Some(args) = args {
+                let Some(kind) = args.get("kind").and_then(|v| v.as_str()) else {
+                    return error_response(id, "Missing 'kind' for native_trigger");
+                };
+                let payload = args
+                    .get("payload")
+                    .cloned()
+                    .unwrap_or_else(|| serde_json::json!({}));
+                match commands::native_trigger(app.clone(), kind, payload).await {
+                    Ok(data) => success_response(id, data),
+                    Err(e) => error_response(id, e),
+                }
+            } else {
+                error_response(id, "Missing args for native_trigger")
+            }
+        }
         _ => error_response(id, format!("Unknown command: {cmd_name}")),
     }
 }

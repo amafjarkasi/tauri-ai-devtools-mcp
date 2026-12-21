@@ -59,6 +59,8 @@ impl Config {
 /// ```
 pub struct Builder {
     config: Config,
+    hooks: crate::debug_hooks::SharedDebugHookRegistry,
+    install_panic_hook: bool,
 }
 
 impl Default for Builder {
@@ -72,7 +74,29 @@ impl Builder {
     pub fn new() -> Self {
         Self {
             config: Config::default(),
+            hooks: crate::debug_hooks::create_shared_hook_registry(),
+            install_panic_hook: cfg!(debug_assertions),
         }
+    }
+
+    /// Registers a custom Rust backend debug hook discoverable and callable via MCP.
+    pub fn register_debug_hook<F>(
+        self,
+        name: impl Into<String>,
+        description: impl Into<String>,
+        handler: F,
+    ) -> Self
+    where
+        F: Fn(serde_json::Value) -> Result<serde_json::Value, String> + Send + Sync + 'static,
+    {
+        self.hooks.register(name, description, handler);
+        self
+    }
+
+    /// Controls whether a panic hook is installed to capture panics in the Rust log buffer.
+    pub fn capture_panics(mut self, enabled: bool) -> Self {
+        self.install_panic_hook = enabled;
+        self
     }
 
     /// Sets the bind address for the WebSocket server.
@@ -115,6 +139,6 @@ impl Builder {
 
     /// Builds the plugin with the configured options.
     pub fn build<R: tauri::Runtime>(self) -> tauri::plugin::TauriPlugin<R> {
-        crate::init_with_config(self.config)
+        crate::init_with_builder(self.config, self.hooks, self.install_panic_hook)
     }
 }

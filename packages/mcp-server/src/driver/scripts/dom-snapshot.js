@@ -24,7 +24,42 @@
 (function(params) {
    'use strict';
 
-   const { type, selector, strategy } = params;
+   const { type, selector, strategy, diff, interactiveOnly, maxDepth } = params;
+   const effectiveMaxDepth = (typeof maxDepth === 'number' && maxDepth > 0) ? maxDepth : 100;
+   const INTERACTIVE_ROLES = new Set([
+      'button', 'link', 'textbox', 'searchbox', 'checkbox', 'radio',
+      'combobox', 'listbox', 'option', 'menuitem', 'tab', 'switch',
+      'slider', 'spinbutton', 'treeitem'
+   ]);
+
+   function finalizeSnapshot(text) {
+      var trimmed = text.trim();
+      if (!diff) {
+         window.__MCP_LAST_SNAPSHOTS__ = window.__MCP_LAST_SNAPSHOTS__ || {};
+         window.__MCP_LAST_SNAPSHOTS__[type + ':' + (selector || '')] = trimmed;
+         return trimmed;
+      }
+      var key = type + ':' + (selector || '');
+      window.__MCP_LAST_SNAPSHOTS__ = window.__MCP_LAST_SNAPSHOTS__ || {};
+      var prev = window.__MCP_LAST_SNAPSHOTS__[key];
+      window.__MCP_LAST_SNAPSHOTS__[key] = trimmed;
+      if (!prev) {
+         return '# No previous snapshot cached for diff; returning full snapshot\n' + trimmed;
+      }
+      var prevLines = prev.split('\n').filter(function(l) { return !l.startsWith('# Generated:'); });
+      var currLines = trimmed.split('\n').filter(function(l) { return !l.startsWith('# Generated:'); });
+      var prevSet = new Set(prevLines);
+      var currSet = new Set(currLines);
+      var added = currLines.filter(function(l) { return !prevSet.has(l); });
+      var removed = prevLines.filter(function(l) { return !currSet.has(l); });
+      if (added.length === 0 && removed.length === 0) {
+         return '# Snapshot unchanged (0 additions, 0 removals)';
+      }
+      var diffOut = [ '# Snapshot diff: +' + added.length + ' / -' + removed.length ];
+      removed.forEach(function(l) { diffOut.push('- ' + l); });
+      added.forEach(function(l) { diffOut.push('+ ' + l); });
+      return diffOut.join('\n');
+   }
 
    // ARIA states to include in snapshot (used by accessibility type)
    const ARIA_STATES = [
@@ -197,6 +232,13 @@
       const states = getStates(element);
       const ref = getOrCreateRef(element);
       const children = getAccessibleChildren(element, depth, maxDepth);
+
+      // For interactiveOnly mode, flatten non-interactive nodes
+      if (interactiveOnly && !INTERACTIVE_ROLES.has(role)) {
+         if (children.length === 0) return null;
+         if (children.length === 1) return children[0];
+         return { type: 'fragment', children: children };
+      }
 
       // Skip generic/none roles (like Chrome DevTools) - just return children
       if (SKIP_ROLES.has(role) && !name) {
@@ -468,7 +510,7 @@
          if (structureRoots.length > 1) structureOutput += '\n# ─── Match ' + (index + 1) + ' of ' + structureRoots.length + ' ───\n';
 
          try {
-            var tree = buildStructureTree(root);
+            var tree = buildStructureTree(root, 0, effectiveMaxDepth);
             structureOutput += tree ? renderStructureYaml(tree) : '# (empty or hidden)\n';
          } catch (e) {
             structureOutput += '# ERROR: ' + e.message + '\n';
@@ -480,7 +522,7 @@
       structureOutput += '# Elements indexed: ' + refCounter + '\n';
       structureOutput += '# Use [ref=eN] with other webview tools\n';
 
-      return structureOutput.trim();
+      return finalizeSnapshot(structureOutput);
    }
 
    // ========================================================================
@@ -520,7 +562,7 @@
       if (roots.length > 1) output += '\n# ─── Match ' + (index + 1) + ' of ' + roots.length + ' ───\n';
 
       try {
-         var tree = buildAriaTree(root);
+         var tree = buildAriaTree(root, 0, effectiveMaxDepth);
          output += tree ? renderYaml(tree) : '# (empty or hidden)\n';
       } catch (e) {
          output += '# ERROR: ' + e.message + '\n';
@@ -532,5 +574,5 @@
    output += '# Elements indexed: ' + refCounter + '\n';
    output += '# Use [ref=eN] with other webview tools\n';
 
-   return output.trim();
+   return finalizeSnapshot(output);
 })

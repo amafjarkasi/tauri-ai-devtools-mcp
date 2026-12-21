@@ -106,7 +106,8 @@ export async function executeIPCCommand(options: {
 
 // Combined schema for managing IPC monitoring
 export const ManageIPCMonitoringSchema = z.object({
-   action: z.enum([ 'start', 'stop' ]).describe('Action to perform: start or stop IPC monitoring'),
+   action: z.enum([ 'start', 'stop', 'clear', 'stats' ]).describe('Action to perform: start, stop, clear events, or get latency/error stats'),
+   windowId: z.string().optional().describe('Window label to hook for JS-side interception (defaults to "main")'),
    appIdentifier: z.union([ z.string(), z.number() ]).optional().describe(
       'App port or bundle ID to target. Defaults to the only connected app or the default app if multiple are connected.'
    ),
@@ -116,11 +117,27 @@ export const ManageIPCMonitoringSchema = z.object({
 export const StartIPCMonitoringSchema = z.object({});
 export const StopIPCMonitoringSchema = z.object({});
 
-export async function manageIPCMonitoring(action: 'start' | 'stop', appIdentifier?: string | number): Promise<string> {
+export async function manageIPCMonitoring(
+   action: 'start' | 'stop' | 'clear' | 'stats',
+   appIdentifier?: string | number,
+   windowId?: string
+): Promise<string> {
    if (action === 'start') {
-      return startIPCMonitoring(appIdentifier);
+      return startIPCMonitoring(appIdentifier, windowId);
    }
-   return stopIPCMonitoring(appIdentifier);
+   if (action === 'stop') {
+      return stopIPCMonitoring(appIdentifier, windowId);
+   }
+   const client = await ensureSessionAndConnect(appIdentifier);
+
+   const response = await client.sendCommand({
+      command: action === 'clear' ? 'clear_ipc_events' : 'get_ipc_stats',
+   });
+
+   if (!response.success) {
+      throw new Error(response.error || 'Unknown error');
+   }
+   return JSON.stringify(response.data);
 }
 
 /**
@@ -139,7 +156,7 @@ function extractInterceptionStatus(response: { success?: boolean; data?: unknown
    return typeof data === 'string' && data.length > 0 ? data : null;
 }
 
-export async function startIPCMonitoring(appIdentifier?: string | number): Promise<string> {
+export async function startIPCMonitoring(appIdentifier?: string | number, windowId?: string): Promise<string> {
    try {
       // Start the Rust-side monitor state
       const result = await executeIPCCommand({ command: 'plugin:mcp-bridge|start_ipc_monitor', appIdentifier });
@@ -160,7 +177,7 @@ export async function startIPCMonitoring(appIdentifier?: string | number): Promi
                'window.__MCP_START_IPC_MONITOR__ '
                + '? String(window.__MCP_START_IPC_MONITOR__()) '
                + ': "unavailable:bridge-not-injected";',
-            windowLabel: 'main',
+            windowLabel: windowId ?? 'main',
          },
       }, 5000);
 
@@ -191,7 +208,7 @@ export async function startIPCMonitoring(appIdentifier?: string | number): Promi
    }
 }
 
-export async function stopIPCMonitoring(appIdentifier?: string | number): Promise<string> {
+export async function stopIPCMonitoring(appIdentifier?: string | number, windowId?: string): Promise<string> {
    try {
       // Stop the JS-side IPC interception first
       const client = await ensureSessionAndConnect(appIdentifier);
@@ -200,7 +217,7 @@ export async function stopIPCMonitoring(appIdentifier?: string | number): Promis
          command: 'execute_js',
          args: {
             script: 'window.__MCP_STOP_IPC_MONITOR__ && window.__MCP_STOP_IPC_MONITOR__(); true;',
-            windowLabel: 'main',
+            windowLabel: windowId ?? 'main',
          },
       }, 5000);
 
@@ -460,50 +477,59 @@ export async function resizeWindow(options: {
 }
 
 export const ManageWindowSchema = z.object({
-   action: z.enum([ 'list', 'info', 'resize', 'focus', 'minimize', 'maximize' ]).describe(
-      'Action: "list" all windows, get "info" for one window, "resize" a window, ' +
-      '"focus" a window, "minimize" a window, or "maximize" a window'
+   action: z.enum([
+      'list', 'info', 'resize', 'focus', 'minimize', 'unminimize',
+      'maximize', 'unmaximize', 'show', 'hide', 'close',
+      'fullscreen', 'exit_fullscreen', 'always_on_top', 'not_always_on_top',
+      'move', 'set_theme', 'set_zoom', 'create', 'monitors',
+   ]).describe(
+      'Window action: list, info, resize, focus, minimize, unminimize, maximize, unmaximize, ' +
+      'show, hide, close, fullscreen, exit_fullscreen, always_on_top, not_always_on_top, ' +
+      'move (x,y), set_theme (theme), set_zoom (scale), create (windowId,url,title,width,height), or monitors.'
    ),
    windowId: z.string().optional().describe(
-      'Window label to target (defaults to "main"). Required for "info", ' +
-      'optional for "resize", "focus", "minimize", "maximize"'
+      'Window label to target (defaults to "main"). Required for "info" and "create".'
    ),
    width: z.number().int().positive().optional()
-      .describe('Width in pixels (required for "resize" action)'),
+      .describe('Width in pixels (required for "resize", optional for "create")'),
    height: z.number().int().positive().optional()
-      .describe('Height in pixels (required for "resize" action)'),
+      .describe('Height in pixels (required for "resize", optional for "create")'),
+   x: z.number().optional().describe('X position in pixels (required for "move")'),
+   y: z.number().optional().describe('Y position in pixels (required for "move")'),
    logical: z.boolean().optional().default(true)
-      .describe('Use logical pixels (true, default) or physical pixels (false). Only for "resize"'),
+      .describe('Use logical pixels (true, default) or physical pixels (false). For "resize" and "move"'),
+   theme: z.enum([ 'light', 'dark', 'system' ]).optional().describe('Window theme (for "set_theme")'),
+   scale: z.number().positive().optional().describe('Zoom scale factor e.g. 1.0, 1.25 (for "set_zoom")'),
+   url: z.string().optional().describe('URL or app path (for "create")'),
+   title: z.string().optional().describe('Window title (for "create")'),
    appIdentifier: z.union([ z.string(), z.number() ]).optional().describe(
       'App port or bundle ID to target. Defaults to the only connected app ' +
       'or the default app if multiple are connected.'
    ),
 });
 
+export type ManageWindowOptions = z.infer<typeof ManageWindowSchema>;
+
 /**
  * Unified window management function.
- *
- * Actions:
- * - `list`: List all open webview windows with their labels, titles, URLs, and state
- * - `info`: Get detailed info for a window (size, position, title, focus, visibility)
- * - `resize`: Resize a window to specified dimensions
- *
- * @param options - Action and parameters
- * @returns JSON string with the result
  */
-export async function manageWindow(options: {
-   action: 'list' | 'info' | 'resize' | 'focus' | 'minimize' | 'maximize';
-   windowId?: string;
-   width?: number;
-   height?: number;
-   logical?: boolean;
-   appIdentifier?: string | number;
-}): Promise<string> {
-   const { action, windowId, width, height, logical, appIdentifier } = options;
+export async function manageWindow(options: ManageWindowOptions): Promise<string> {
+   const { action, windowId, width, height, x, y, logical, theme, scale, url, title, appIdentifier } = options;
 
    switch (action) {
       case 'list': {
          return listWindows(appIdentifier);
+      }
+
+      case 'monitors': {
+         const client = await ensureSessionAndConnect(appIdentifier);
+
+         const response = await client.sendCommand({ command: 'list_monitors' });
+
+         if (!response.success) {
+            throw new Error(response.error || 'Unknown error');
+         }
+         return JSON.stringify(response.data);
       }
 
       case 'info': {
@@ -535,19 +561,28 @@ export async function manageWindow(options: {
          return resizeWindow({ width, height, windowId, logical, appIdentifier });
       }
 
-      case 'focus':
-      case 'minimize':
-      case 'maximize': {
+      default: {
          try {
             const client = await ensureSessionAndConnect(appIdentifier);
 
             const response = await client.sendCommand({
                command: 'set_window_state',
-               args: { action, windowId: windowId ?? 'main' },
+               args: {
+                  action,
+                  windowId: windowId ?? (action === 'create' ? undefined : 'main'),
+                  x,
+                  y,
+                  logical,
+                  theme,
+                  scale,
+                  url,
+                  title,
+                  width,
+                  height,
+               },
             });
 
             if (!response.success) {
-               // Translate unknown command error to version mismatch message
                if (response.error && response.error.includes('Unknown command')) {
                   throw new Error(
                      `manage_window action "${action}" needs tauri-plugin-mcp-bridge 0.13.0 or newer. ` +
@@ -563,10 +598,6 @@ export async function manageWindow(options: {
 
             throw new Error(`Failed to ${action} window: ${message}`);
          }
-      }
-
-      default: {
-         throw new Error(`Unknown action: ${action}`);
       }
    }
 }

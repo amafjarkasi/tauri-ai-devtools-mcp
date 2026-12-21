@@ -148,6 +148,7 @@ pub async fn report_ipc_event(
     result: Option<serde_json::Value>,
     error: Option<String>,
     duration_ms: Option<f64>,
+    trace_id: Option<String>,
 ) -> Result<(), String> {
     // Skip reporting our own monitoring commands to avoid infinite loops
     if command.contains("report_ipc_event")
@@ -167,6 +168,7 @@ pub async fn report_ipc_event(
         result,
         error,
         duration_ms,
+        trace_id,
     };
 
     mon.add_event(event);

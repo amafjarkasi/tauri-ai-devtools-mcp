@@ -22,6 +22,12 @@ rustdoc-args = ["--cfg", "docsrs"]
 name = "tauri_plugin_mcp_bridge"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+default = []
+devtools = []
+log-bridge = ["dep:log"]
+tracing-bridge = ["dep:tracing", "dep:tracing-subscriber"]
+
 [dependencies]
 tauri = "2.12.2"
 serde = { version = "1", features = ["derive"] }
@@ -33,6 +39,9 @@ uuid = { version = "1", features = ["v4"] }
 base64 = "0.22.1"
 thiserror = "1.0"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+log = { version = "0.4", optional = true }
+tracing = { version = "0.1", optional = true }
+tracing-subscriber = { version = "0.3", optional = true }
 
 # We only need to add dependencies that Tauri doesn't already provide
 # Tauri v2 already includes:

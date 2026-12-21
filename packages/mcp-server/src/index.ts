@@ -15,9 +15,18 @@ const packageJson = JSON.parse(readFileSync(join(currentDir, '..', 'package.json
 const VERSION = packageJson.version as string;
 
 async function main(): Promise<void> {
+   const slim = process.argv.includes('--slim') || process.env.TAURI_MCP_SLIM === '1';
+
+   const readOnly = process.argv.includes('--read-only') || process.env.TAURI_MCP_READ_ONLY === '1';
+
+   const noJsEval = process.argv.includes('--no-js-eval') || process.env.TAURI_MCP_NO_JS_EVAL === '1';
+
    await startStdioServer({
       name: 'mcp-server-tauri',
       version: VERSION,
+      slim,
+      readOnly,
+      noJsEval,
    });
 }
 

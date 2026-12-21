@@ -5,6 +5,7 @@
 //! when invoked from the frontend.
 
 // Individual command modules
+pub mod app_control;
 pub mod backend_state;
 pub mod element_picker;
 pub mod emit_event;
@@ -23,6 +24,10 @@ pub mod window_info;
 pub use script_executor::ScriptExecutor;
 
 // Re-export command functions (needed for generate_handler! macro)
+pub use app_control::{
+    clear_browsing_data, devtools_action, get_app_paths, get_runtime_config, list_monitors,
+    native_trigger, navigate_window, MonitorInfo,
+};
 pub use backend_state::get_backend_state;
 pub use emit_event::emit_event;
 pub use execute_command::execute_command;
