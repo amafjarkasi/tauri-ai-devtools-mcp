@@ -57,11 +57,12 @@ export const InteractSchema = WindowTargetSchema.extend({
    action: z.enum([
       'click', 'double-click', 'long-press', 'scroll', 'swipe', 'focus',
       'hover', 'right-click', 'select_option', 'check', 'uncheck',
-      'fill_form', 'drag_and_drop', 'type', 'clear', 'submit', 'press_key',
+      'fill_form', 'drag_and_drop', 'type', 'clear', 'submit', 'press_key', 'read',
    ]).describe(
       'Type of interaction: pointer (click, double-click, long-press, hover, ' +
       'right-click), scroll/swipe, text input (type, clear, submit, press_key), ' +
-      'form controls (focus, select_option, check, uncheck, fill_form), or drag_and_drop.'
+      'form controls (focus, select_option, check, uncheck, fill_form), state ' +
+      'reading (read), or drag_and_drop.'
    ),
    selector: z.string().optional().describe(
       'Element selector: CSS selector (default), XPath expression, text content, or ref ID (e.g., "ref=e3")'
@@ -84,6 +85,10 @@ export const InteractSchema = WindowTargetSchema.extend({
    ),
    modifiers: z.array(z.enum([ 'Shift', 'Control', 'Alt', 'Meta' ])).optional().describe(
       'Modifier keys held during a "click" (e.g. ["Shift"] for Shift+Click)'
+   ),
+   attribute: z.string().optional().describe(
+      'Attribute name to read (for "read") — e.g. "href", "aria-label". When set, ' +
+      'the read action returns just that attribute instead of the full state.'
    ),
    targetSelector: z.string().optional().describe('Drop target selector (for "drag_and_drop")'),
    fields: z.array(z.object({
@@ -206,6 +211,7 @@ export async function interact(options: {
    toY?: number;
    value?: string;
    modifiers?: string[];
+   attribute?: string;
    targetSelector?: string;
    fields?: Array<{ selector: string; value: string | boolean | number }>;
    windowId?: string;
@@ -213,7 +219,7 @@ export async function interact(options: {
 }): Promise<string> {
    const {
       action, selector, strategy, nth, x, y, duration, scrollX, scrollY,
-      fromX, fromY, toX, toY, value, modifiers, targetSelector, fields, windowId, appIdentifier,
+      fromX, fromY, toX, toY, value, modifiers, attribute, targetSelector, fields, windowId, appIdentifier,
    } = options;
 
    // Handle swipe action separately since it has different logic
@@ -241,6 +247,7 @@ export async function interact(options: {
       scrollY: scrollY ?? 0,
       value: value ?? null,
       modifiers: modifiers ?? null,
+      attribute: attribute ?? null,
       targetSelector: targetSelector ?? null,
       fields: fields ?? null,
    });

@@ -102,6 +102,17 @@ describe('Webview Interactions Unit Tests', () => {
          }
       });
 
+      it('should validate the read interact action with an optional attribute', async () => {
+         const { InteractSchema } = await import('../../src/driver/webview-interactions');
+
+         expect(() => {
+            return InteractSchema.parse({ action: 'read', selector: '#title' });
+         }).not.toThrow();
+         expect(() => {
+            return InteractSchema.parse({ action: 'read', selector: '#link', attribute: 'href' });
+         }).not.toThrow();
+      });
+
       it('should validate click with modifiers', async () => {
          const { InteractSchema } = await import('../../src/driver/webview-interactions');
 
@@ -223,6 +234,22 @@ describe('Webview Interactions Unit Tests', () => {
          const callArg = mockExecuteInWebview.mock.calls[0][0] as string;
 
          expect(callArg).toContain('Shift');
+      });
+
+      it('should route the read interact action and pass the attribute through', async () => {
+         const { interact } = await import('../../src/driver/webview-interactions');
+
+         const mockExecuteInWebview = vi.mocked(webviewExecutor.executeInWebview);
+
+         mockExecuteInWebview.mockResolvedValue('{"tag":"a","attribute":"href","value":"/docs"}');
+
+         const result = await interact({ action: 'read', selector: '#link', attribute: 'href' });
+
+         expect(mockExecuteInWebview).toHaveBeenCalledOnce();
+         const callArg = mockExecuteInWebview.mock.calls[0][0] as string;
+
+         expect(callArg).toContain('href');
+         expect(result).toContain('href');
       });
 
       it('should blur active element when focusElement is called with empty selector', async () => {

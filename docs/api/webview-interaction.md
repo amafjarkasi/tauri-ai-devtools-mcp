@@ -34,6 +34,7 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
 | `fromX`, `fromY`, `toX`, `toY` | `number` | No | Swipe start/end coordinates. |
 | `value` | `string` | Varies | Option value/label (`select_option`), text to type (`type`), or key to press (`press_key`). |
 | `modifiers` | `string[]` | No | Modifier keys held during a `click` — any of `Shift`, `Control`, `Alt`, `Meta` (e.g. `["Shift"]` for Shift+Click). |
+| `attribute` | `string` | For `read` | Attribute name to read (e.g. `href`, `aria-label`); returns just that attribute instead of the full state. |
 | `targetSelector` | `string` | For `drag_and_drop` | Destination element selector. |
 | `fields` | `object[]` | For `fill_form` | List of `{ selector, value }` pairs to populate in one call. |
 | `windowId` | `string` | No | Target window label (default: `'main'`). |
@@ -65,6 +66,7 @@ control.
 | `select_option` | Choose an option in a `<select>` by value or label. |
 | `check` / `uncheck` | Set a checkbox/radio to checked/unchecked. |
 | `fill_form` | Populate many `{ selector, value }` fields in one call. |
+| `read` | Return an element's state as JSON (text, value, visibility, checked, geometry, role/aria-label) for verification — or a single `attribute` when given. |
 | `drag_and_drop` | Drag the source element onto `targetSelector`. |
 
 ```json
@@ -123,6 +125,18 @@ Shift+Click (modifier keys on a click):
       "selector": "#file-row",
       "modifiers": ["Shift"]
     }
+  }
+}
+```
+
+Read an element's state to verify it (full state, or a single attribute):
+
+```json
+{
+  "name": "tauri_ui",
+  "arguments": {
+    "op": "interact",
+    "params": { "action": "read", "selector": "#status", "attribute": "data-state" }
   }
 }
 ```

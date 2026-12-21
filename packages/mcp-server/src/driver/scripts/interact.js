@@ -2,7 +2,8 @@
  * Webview interaction script. Handles the full interaction action set:
  * pointer (click, double-click, long-press, hover, right-click), scroll/swipe,
  * text input (type, clear, submit, press_key), form controls (focus,
- * select_option, check, uncheck, fill_form), and drag_and_drop.
+ * select_option, check, uncheck, fill_form), state reading (read), and
+ * drag_and_drop.
  *
  * This script is injected into the webview and executed with parameters.
  * Selector-based interactions scroll the target into view and surface a soft
@@ -22,9 +23,10 @@
  * @param {string[]|null} params.modifiers - Modifier keys for click (Shift/Control/Alt/Meta)
  * @param {string|null} params.targetSelector - Drop target selector (drag_and_drop)
  * @param {Array|null} params.fields - {selector, value} entries for fill_form
+ * @param {string|null} params.attribute - Attribute name to read (read action)
  */
 (function(params) {
-   const { action, selector, strategy, nth, x, y, duration, scrollX, scrollY, value, targetSelector, fields, modifiers } = params;
+   const { action, selector, strategy, nth, x, y, duration, scrollX, scrollY, value, targetSelector, fields, modifiers, attribute } = params;
 
    function resolveElement(selectorOrRef) {
       if (!selectorOrRef) return null;
@@ -109,6 +111,41 @@
       return '';
    }
 
+   // Map a KeyboardEvent.key to the code of the key that produces it, so apps
+   // that match shortcuts on `code` (e.g. Digit2, KeyA, Space) work. Mirrors
+   // the keyboard tool's keyToCode mapping.
+   function keyToCode(key) {
+      if (/^[0-9]$/.test(key)) return 'Digit' + key;
+      if (/^[a-z]$/i.test(key)) return 'Key' + key.toUpperCase();
+      if (key === ' ') return 'Space';
+      return key;
+   }
+
+   // Read the visible/semantic state of an element for verification. Returns a
+   // compact object so an agent can assert on UI state without a screenshot.
+   function readElementState(el) {
+      var rect = el.getBoundingClientRect();
+      var style = window.getComputedStyle(el);
+      var state = {
+         tag: el.tagName.toLowerCase(),
+         text: (el.textContent || '').trim().slice(0, 500),
+         value: el.value !== undefined ? String(el.value).slice(0, 500) : undefined,
+         visible: isActionable(el),
+         disabled: Boolean(el.disabled),
+         checked: el.checked !== undefined ? Boolean(el.checked) : undefined,
+         rect: {
+            x: Math.round(rect.left),
+            y: Math.round(rect.top),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+         },
+         display: style.display,
+         ariaLabel: el.getAttribute('aria-label') || undefined,
+         role: el.getAttribute('role') || undefined,
+      };
+      return state;
+   }
+
    let element = null;
    let targetX, targetY;
 
@@ -178,17 +215,31 @@
    }
 
    // For press_key action: focus the element and press a specific key
-   // (e.g. "Enter", "Tab", "ArrowDown", "Escape").
+   // (e.g. "Enter", "Tab", "ArrowDown", "Escape"). The `code` is derived from
+   // the key so apps matching on `code` (Digit2, KeyA, Space) also fire.
    if (action === 'press_key') {
       if (!selector) throw new Error('press_key action requires a selector');
       if (!value) throw new Error('press_key action requires a value (the key to press)');
       var keyEl = prepareElement(resolveElement(selector));
       keyEl.focus();
-      var keyInit = { key: value, code: value, bubbles: true, cancelable: true };
+      var keyInit = { key: value, code: keyToCode(value), bubbles: true, cancelable: true };
       keyEl.dispatchEvent(new KeyboardEvent('keydown', keyInit));
       keyEl.dispatchEvent(new KeyboardEvent('keypress', keyInit));
       keyEl.dispatchEvent(new KeyboardEvent('keyup', keyInit));
       return 'Pressed "' + value + '" on ' + selector + matchHint() + actionabilityNote(keyEl);
+   }
+
+   // For read action: return the element's semantic/visible state as JSON so an
+   // agent can verify UI state (text, value, visibility, checked, geometry)
+   // without a screenshot. Optional `attribute` reads a specific attribute.
+   if (action === 'read') {
+      if (!selector) throw new Error('read action requires a selector');
+      var readEl = prepareElement(resolveElement(selector));
+      var state = readElementState(readEl);
+      if (attribute) {
+         state = { attribute: attribute, value: readEl.getAttribute(attribute) };
+      }
+      return JSON.stringify(state);
    }
 
    // For fill_form action, selector is optional (each field carries its own selector)
