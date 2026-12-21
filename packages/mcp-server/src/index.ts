@@ -21,12 +21,15 @@ async function main(): Promise<void> {
 
    const noJsEval = process.argv.includes('--no-js-eval') || process.env.TAURI_MCP_NO_JS_EVAL === '1';
 
+   const legacyTools = process.argv.includes('--legacy-tools') || process.env.TAURI_MCP_LEGACY_TOOLS === '1';
+
    await startStdioServer({
       name: 'mcp-server-tauri',
       version: VERSION,
       slim,
       readOnly,
       noJsEval,
+      legacyTools,
    });
 }
 

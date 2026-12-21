@@ -17,6 +17,7 @@ import {
 import { zodToJsonSchema } from 'zod-to-json-schema';
 
 import { TOOLS, TOOL_MAP, ToolResult, ToolContent, ToolsetName } from './tools-registry.js';
+import { CONSOLIDATED_TOOLS, CONSOLIDATED_TOOL_MAP, dispatchConsolidatedTool } from './consolidated-tools.js';
 import { PROMPTS, PROMPT_MAP } from './prompts-registry.js';
 import {
    STATIC_RESOURCES,
@@ -49,6 +50,7 @@ export interface McpServerInfo {
    slim?: boolean;
    readOnly?: boolean;
    noJsEval?: boolean;
+   legacyTools?: boolean;
 }
 
 export interface CliToolDefinition {
@@ -164,8 +166,21 @@ export function createMcpServer(info: McpServerInfo): Server {
 
    server.onclose = shutdown;
 
-   // Tools
+   // Tools (12 consolidated domain tools by default; --legacy-tools exposes all 33)
    server.setRequestHandler(ListToolsRequestSchema, async () => {
+      if (!info.legacyTools) {
+         return {
+            tools: CONSOLIDATED_TOOLS.map((tool) => {
+               return {
+                  name: tool.name,
+                  description: tool.description,
+                  inputSchema: zodToJsonSchema(tool.schema) as Record<string, unknown>,
+                  annotations: tool.annotations,
+               };
+            }),
+         };
+      }
+
       const visible = TOOLS.filter((tool) => {
          return enabledToolsets.has(tool.toolset ?? 'core');
       });
@@ -192,6 +207,17 @@ export function createMcpServer(info: McpServerInfo): Server {
 
    server.setRequestHandler(CallToolRequestSchema, async (request) => {
       try {
+         const consolidated = CONSOLIDATED_TOOL_MAP.get(request.params.name);
+
+         if (consolidated) {
+            const output = await dispatchConsolidatedTool(consolidated, request.params.arguments, {
+               noJsEval: info.noJsEval,
+               readOnly: info.readOnly,
+            });
+
+            return { content: toolResultToContent(consolidated.name, output) };
+         }
+
          const tool = TOOL_MAP.get(request.params.name);
 
          if (!tool) {
