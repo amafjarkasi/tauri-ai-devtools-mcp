@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
+  <a href="https://amafjarkasi.github.io/tauri-ai-devtools-mcp/"><img src="https://img.shields.io/badge/docs-vitepress-0284c7?style=flat-square" alt="Docs" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square" alt="License" /></a>
   <a href="https://v2.tauri.app"><img src="https://img.shields.io/badge/tauri-v2-d97706?style=flat-square" alt="Tauri v2" /></a>
-  <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/mcp-stdio-0284c7?style=flat-square" alt="MCP" /></a>
   <img src="https://img.shields.io/badge/tools-12%20consolidated%20(%2B33%20legacy)-334155?style=flat-square" alt="Tools" />
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#tools">Tools</a> ·
-  <a href="#cli-flags">Flags</a> ·
-  <a href="#mcp-resources">Resources</a> ·
-  <a href="#development">Development</a>
+  <a href="https://amafjarkasi.github.io/tauri-ai-devtools-mcp/">Documentation</a> ·
+  <a href="https://amafjarkasi.github.io/tauri-ai-devtools-mcp/guides/getting-started">Getting started</a> ·
+  <a href="https://amafjarkasi.github.io/tauri-ai-devtools-mcp/api/consolidated-tools">Tool reference</a> ·
+  <a href="https://amafjarkasi.github.io/tauri-ai-devtools-mcp/guides/flags-and-resources">Flags &amp; resources</a> ·
+  <a href="https://amafjarkasi.github.io/tauri-ai-devtools-mcp/llms.txt">llms.txt</a>
 </p>
 
 ---
