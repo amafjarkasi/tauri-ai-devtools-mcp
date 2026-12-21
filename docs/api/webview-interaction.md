@@ -42,9 +42,13 @@ Tools for driving user interactions, waiting on UI or network state, capturing s
 ::: tip Actionability & scroll-into-view
 Selector-based interactions automatically scroll the target into view before
 acting, so elements below the fold are reachable without a manual scroll step.
-The driver also checks that the element is attached, rendered and enabled
-before firing, which avoids interacting mid-animation or with a disabled
-control.
+The driver checks Playwright-style actionability before firing — **visible**
+(non-empty box, not `visibility:hidden`), **enabled** (not disabled),
+**editable** (not readonly, for text actions), **not inert**, **receives
+events** (topmost hit target, not obscured by an overlay), and **stable** (not
+mid-animation). Issues surface as soft warnings in the result (e.g.
+`(warning: element is obscured by another element, mid-animation)`) without
+failing coordinate-based interactions.
 :::
 
 ### Actions
@@ -66,7 +70,7 @@ control.
 | `select_option` | Choose an option in a `<select>` by value or label. |
 | `check` / `uncheck` | Set a checkbox/radio to checked/unchecked. |
 | `fill_form` | Populate many `{ selector, value }` fields in one call. |
-| `read` | Return an element's state as JSON (text, value, visibility, checked, geometry, role/aria-label) for verification — or a single `attribute` when given. |
+| `read` | Return an element's state as JSON for verification — semantic state (text, value, checked, role/aria-label, geometry) plus Playwright-style actionability signals (visible, enabled, editable, receivesEvents, stable) — or a single `attribute` when given. |
 | `drag_and_drop` | Drag the source element onto `targetSelector`. |
 
 ```json

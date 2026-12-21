@@ -68,17 +68,45 @@
       return '';
    }
 
-   // Is an element "actionable" — attached, rendered (non-zero box) and not
-   // disabled? Mirrors the actionability checks mainstream automation tools
-   // apply before acting, so interactions don't fire mid-animation or on a
-   // hidden/disabled control.
-   function isActionable(el) {
+   // Is an element "actionable"? Mirrors Playwright's actionability model:
+   // attached, visible (non-empty box, not visibility:hidden), enabled (not
+   // disabled), editable (not readonly, for text actions), and not inert. Used
+   // so interactions don't fire on a hidden/disabled/readonly/inert control.
+   function isActionable(el, opts) {
       if (!el || !el.isConnected) return false;
+      var checkEditable = opts && opts.checkEditable;
       if (el.disabled) return false;
+      if (checkEditable && el.readOnly) return false;
       var rect = el.getBoundingClientRect();
       var style = window.getComputedStyle(el);
       if (style.display === 'none' || style.visibility === 'hidden') return false;
+      if (el.closest('[inert]')) return false;
       return rect.width > 0 || rect.height > 0 || el.isContentEditable;
+   }
+
+   // Does the element actually receive pointer events at its center — i.e. is
+   // it the topmost hit target (not obscured by an overlay/modal)? Mirrors
+   // Playwright's "receives events" actionability check.
+   function receivesEvents(el) {
+      if (!el) return false;
+      var rect = el.getBoundingClientRect();
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      var top = document.elementFromPoint(cx, cy);
+      return Boolean(top && (top === el || el.contains(top)));
+   }
+
+   // Is the element stable — not mid-animation? Uses the Web Animations API
+   // (getAnimations) to detect running CSS/WAAPI animations, mirroring
+   // Playwright's "stable" check (same box across frames). A best-effort,
+   // synchronous approximation.
+   function isStable(el) {
+      if (!el || typeof el.getAnimations !== 'function') return true;
+      try {
+         return el.getAnimations().every(function(a) { return a.playState !== 'running'; });
+      } catch (e) {
+         return true;
+      }
    }
 
    // Scroll an element into view and give briefly-animating UI a moment to
@@ -94,21 +122,24 @@
    }
 
    // A soft, non-blocking actionability note appended to the result message so
-   // the caller knows when an element is hidden, disabled, or has no box —
-   // without failing the interaction (coordinate-based clicks are still valid).
-   function actionabilityNote(el) {
+   // the caller knows when an element is hidden, disabled, obscured, animating,
+   // or has no box — without failing the interaction (coordinate-based clicks
+   // are still valid). Covers Playwright's visible / enabled / editable /
+   // receives-events / stable checks as warnings.
+   function actionabilityNote(el, opts) {
       if (!el) return ' (no element at the given coordinates)';
-      if (isActionable(el)) return '';
-      if (el.disabled) return ' (warning: element is disabled)';
+      var notes = [];
+      if (el.disabled) notes.push('disabled');
+      var checkEditable = opts && opts.checkEditable;
+      if (checkEditable && el.readOnly) notes.push('readonly');
       var rect = el.getBoundingClientRect();
       var style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') {
-         return ' (warning: element is hidden)';
-      }
-      if (rect.width === 0 && rect.height === 0 && !el.isContentEditable) {
-         return ' (warning: element has no rendered size)';
-      }
-      return '';
+      if (style.display === 'none' || style.visibility === 'hidden') notes.push('hidden');
+      else if (rect.width === 0 && rect.height === 0 && !el.isContentEditable) notes.push('no rendered size');
+      if (el.closest('[inert]')) notes.push('inert');
+      if (!notes.length && !receivesEvents(el)) notes.push('obscured by another element');
+      if (!notes.length && !isStable(el)) notes.push('mid-animation');
+      return notes.length ? ' (warning: element is ' + notes.join(', ') + ')' : '';
    }
 
    // Map a KeyboardEvent.key to the code of the key that produces it, so apps
@@ -123,6 +154,8 @@
 
    // Read the visible/semantic state of an element for verification. Returns a
    // compact object so an agent can assert on UI state without a screenshot.
+   // Includes Playwright-style actionability signals (visible, enabled,
+   // editable, receivesEvents, stable) alongside the semantic state.
    function readElementState(el) {
       var rect = el.getBoundingClientRect();
       var style = window.getComputedStyle(el);
@@ -131,6 +164,10 @@
          text: (el.textContent || '').trim().slice(0, 500),
          value: el.value !== undefined ? String(el.value).slice(0, 500) : undefined,
          visible: isActionable(el),
+         enabled: !el.disabled,
+         editable: !el.disabled && !el.readOnly,
+         receivesEvents: receivesEvents(el),
+         stable: isStable(el),
          disabled: Boolean(el.disabled),
          checked: el.checked !== undefined ? Boolean(el.checked) : undefined,
          rect: {
@@ -181,7 +218,7 @@
       } else {
          setNativeValue(typeEl, String(value));
       }
-      return 'Typed "' + value + '" into ' + selector + matchHint() + actionabilityNote(typeEl);
+      return 'Typed "' + value + '" into ' + selector + matchHint() + actionabilityNote(typeEl, { checkEditable: true });
    }
 
    // For clear action: empty an input/textarea/contenteditable's value.
@@ -194,7 +231,7 @@
       } else {
          setNativeValue(clearEl, '');
       }
-      return 'Cleared ' + selector + matchHint() + actionabilityNote(clearEl);
+      return 'Cleared ' + selector + matchHint() + actionabilityNote(clearEl, { checkEditable: true });
    }
 
    // For submit action: press Enter in the element (submits a form or confirms
@@ -252,7 +289,7 @@
       for (var fi = 0; fi < fields.length; fi++) {
          var f = fields[fi];
          var fEl = prepareElement(resolveElement(f.selector));
-         var note = actionabilityNote(fEl);
+         var note = actionabilityNote(fEl, { checkEditable: true });
          if (note) fillWarnings.push(f.selector + note.trim());
          if (fEl.tagName === 'SELECT') {
             var opt = Array.from(fEl.options).find(function(o) { return o.value === f.value || o.text === f.value; });
