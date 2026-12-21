@@ -783,6 +783,11 @@ html:not(.dark) .VPNavBar {
 .vp-doc table {
   display: table;
   width: 100%;
+  max-width: 100%;
+  /* Auto layout sizes columns to content, but the table itself stays
+     within the content column (max-width: 100%) and long tokens wrap,
+     so no phantom empty column is pushed past the right edge. */
+  table-layout: auto;
   border-collapse: separate;
   border-spacing: 0;
   border: 1px solid var(--vp-c-border);
@@ -803,6 +808,10 @@ html:not(.dark) .VPNavBar {
   padding: 9px 14px;
   border: none;
   border-bottom: 1px solid var(--vp-c-border);
+  /* Long unbreakable tokens (e.g. 'start' | 'stop') must wrap, not widen
+     the column and push a phantom empty column past the content edge. */
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .vp-doc tbody td {
@@ -811,6 +820,8 @@ html:not(.dark) .VPNavBar {
   border-top: 1px solid var(--vp-c-border);
   vertical-align: top;
   line-height: 1.55;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .vp-doc tbody tr:first-child td {
